@@ -71,6 +71,14 @@
     #cargando div { background: var(--bg); padding: 14px 20px; border-radius: 12px; font-weight: 600; }
     details summary { color: var(--link); cursor: pointer; margin: 12px 0 4px; }
     .pin-input { font-size: 28px; letter-spacing: 10px; text-align: center; }
+    .tres { display: flex; gap: 8px; }
+    .tres button { margin: 4px 0; padding: 10px 6px; font-size: 14px; }
+    .tres button.activo { background: var(--btn); color: var(--btn-tx); }
+    .clase { display: inline-block; min-width: 26px; text-align: center; font-size: 12px; font-weight: 700; padding: 2px 6px; border-radius: 10px; background: var(--bg); }
+    .clase.A { color: var(--verde); } .clase.B { color: var(--ambar); } .clase.C { color: var(--rojo); } .clase.Nuevo { color: var(--link); }
+    .fecha-grupo { font-weight: 600; margin: 14px 0 2px; }
+    .gar { border-top: 1px solid var(--bg); padding: 8px 0; font-size: 15px; }
+    .gar .pista { font-size: 13px; }
   </style>
 </head>
 <body>
@@ -107,6 +115,13 @@
     <button id="ini-cobros">Cobros de hoy</button>
     <button id="ini-pago">Registrar pago</button>
     <button id="ini-nuevo">Nuevo préstamo</button>
+    <h2>Próximos vencimientos</h2>
+    <div class="tres">
+      <button class="sec" id="ini-v0" data-dias="0">Hoy</button>
+      <button class="sec" id="ini-v7" data-dias="7">7 días</button>
+      <button class="sec" id="ini-v30" data-dias="30">30 días</button>
+    </div>
+    <button class="sec" id="ini-clientes">Clientes</button>
     <button class="sec" id="ini-actualizar">Actualizar</button>
     <p class="pista" id="ini-fecha"></p>
     <details id="ini-admin" hidden>
@@ -186,6 +201,45 @@
     <div id="hecho-cuerpo"></div>
     <div id="hecho-extra"></div>
     <button id="hecho-inicio">Volver al inicio</button>
+  </section>
+
+  <!-- Próximos vencimientos -->
+  <section class="pantalla" id="p-venc" hidden>
+    <h1>Próximos vencimientos</h1>
+    <div class="tres" id="vc-botones">
+      <button class="sec" data-dias="0">Hoy</button>
+      <button class="sec" data-dias="7">7 días</button>
+      <button class="sec" data-dias="30">30 días</button>
+    </div>
+    <p class="pista" id="vc-resumen"></p>
+    <div id="vc-lista"></div>
+  </section>
+
+  <!-- Clientes -->
+  <section class="pantalla" id="p-clientes" hidden>
+    <h1>Clientes</h1>
+    <label for="cl-buscar">Busca por cédula, nombre o teléfono</label>
+    <input id="cl-buscar" type="search" autocomplete="off">
+    <p class="pista" id="cl-resumen"></p>
+    <ul class="lista" id="cl-lista"></ul>
+  </section>
+
+  <!-- Perfil del cliente -->
+  <section class="pantalla" id="p-perfil" hidden>
+    <h1 id="pf-nombre"></h1>
+    <div id="pf-datos"></div>
+    <div id="pf-avisos"></div>
+    <button class="sec" id="pf-nuevo">Nuevo préstamo para este cliente</button>
+    <div id="pf-prestamos"></div>
+  </section>
+
+  <!-- Agregar garantía a un préstamo ya creado -->
+  <section class="pantalla" id="p-gar" hidden>
+    <h1>Agregar garantía</h1>
+    <p class="pista" id="ga-titulo"></p>
+    <div id="ga-form"></div>
+    <div class="msg error" id="ga-msg" hidden></div>
+    <button id="ga-guardar">Guardar</button>
   </section>
 
   <!-- Nuevo préstamo: cliente -->
@@ -276,6 +330,13 @@
       <label for="cd-exced">Pago de más, por defecto</label>
       <select id="cd-exced"><option value="acortar">Acortar el plazo</option><option value="bajar">Bajar la cuota</option></select>
     </details>
+    <details id="cd-gar">
+      <summary>Garante, codeudor y garantía (opcional)</summary>
+      <ul class="lista" id="cd-gar-lista"></ul>
+      <div id="cd-gar-form"></div>
+      <div class="msg error" id="cd-gar-msg" hidden></div>
+      <button class="sec" id="cd-gar-agregar">Agregar a este préstamo</button>
+    </details>
     <div class="msg error" id="cd-msg" hidden></div>
     <button id="cd-ver">Ver plan</button>
   </section>
@@ -284,6 +345,7 @@
   <section class="pantalla" id="p-plan" hidden>
     <h1>Plan del préstamo</h1>
     <p id="pl-resumen"></p>
+    <div id="pl-garantias"></div>
     <table id="pl-tabla"></table>
     <div class="msg error" id="pl-msg" hidden></div>
     <button id="pl-crear">Crear préstamo</button>
@@ -303,7 +365,7 @@
 
     var S = { sesion: '', creandoPin: false, ocupado: false, config: null, hoy: '', esAdmin: false, nombre: '',
               cartera: null, cobros: null, clientes: [], pila: [], prestamo: null, pagoPendiente: null,
-              cliente: null, clienteNuevo: null, condiciones: null, ultimoToque: Date.now(), trasPin: null };
+              cliente: null, clienteNuevo: null, condiciones: null, garantias: [], perfil: null, garPrestamo: '', vencDias: 0, ultimoToque: Date.now(), trasPin: null };
 
     // ---------- Utilidades ----------
     function $(id) { return document.getElementById(id); }
@@ -483,6 +545,7 @@
       }
       $('ini-fecha').textContent = S.hoy ? 'Datos al ' + fecha(S.hoy) + '.' : '';
       $('ini-admin').hidden = !S.esAdmin;
+      pintarBotonesVenc();
     }
     $('ini-actualizar').onclick = function () {
       llamarConSesion(ACC_INICIO).then(function (res) { guardarInicio(res); pintarInicio(); }, function () {});
@@ -712,16 +775,264 @@
       }, fallaRed(idMsg));
     }
 
+    // ---------- Paso 5: próximos vencimientos ----------
+    function cuotasEnVentana(dias) {
+      var hasta = sumarDias(S.hoy, dias), filas = [];
+      ((S.cartera && S.cartera.prestamos) || []).forEach(function (x) {
+        (x.vencen || []).forEach(function (c) {
+          if (c.fecha >= S.hoy && c.fecha <= hasta) filas.push({ codigo: x.codigo, nombre: x.nombre || x.cliente, cliente: x.cliente, conVencido: x.conVencido, c: c });
+        });
+      });
+      filas.sort(function (a, b) { return a.c.fecha < b.c.fecha ? -1 : a.c.fecha > b.c.fecha ? 1 : (a.nombre < b.nombre ? -1 : 1); });
+      return filas;
+    }
+    function pintarBotonesVenc() {
+      [0, 7, 30].forEach(function (n) {
+        var f = cuotasEnVentana(n);
+        $('ini-v' + n).textContent = (n === 0 ? 'Hoy' : n + ' días') + ' (' + f.length + ')';
+      });
+    }
+    function pintarVenc(dias) {
+      S.vencDias = dias;
+      document.querySelectorAll('#vc-botones button').forEach(function (b) { b.classList.toggle('activo', Number(b.getAttribute('data-dias')) === dias); });
+      var filas = cuotasEnVentana(dias), total = 0, h = '', ultima = '';
+      filas.forEach(function (f) {
+        total += f.c.total;
+        if (f.c.fecha !== ultima) { if (ultima) h += '</ul>'; ultima = f.c.fecha; h += '<p class="fecha-grupo">' + (f.c.fecha === S.hoy ? 'Hoy, ' : '') + fecha(f.c.fecha) + '</p><ul class="lista">'; }
+        h += '<li data-codigo="' + esc(f.codigo) + '"><div class="arriba"><span>' + esc(f.nombre) + '</span><span>' + rd(f.c.total) + '</span></div>' +
+          '<div class="abajo"><span>Cuota ' + f.c.n + ' · capital ' + rd(f.c.capital) + ' + interés ' + rd(f.c.interes) +
+          (f.conVencido ? ' · <span class="etq vencido">tiene cuotas atrasadas</span>' : '') + '</span><span>' + esc(f.codigo) + '</span></div></li>';
+      });
+      if (ultima) h += '</ul>';
+      $('vc-lista').innerHTML = h || '<p class="pista">No hay cuotas que venzan en ' + (dias === 0 ? 'el día de hoy.' : 'los próximos ' + dias + ' días.') + '</p>';
+      $('vc-resumen').textContent = filas.length ? filas.length + (filas.length === 1 ? ' cuota' : ' cuotas') + ' por ' + rd(total) +
+        '. El interés es el que lleva si paga en la fecha; sin mora. Las cuotas atrasadas están en Cobros de hoy.' : '';
+    }
+    function abrirVenc(dias) { pintarVenc(dias); mostrar('venc'); }
+    ['ini-v0', 'ini-v7', 'ini-v30'].forEach(function (id) { $(id).onclick = function () { abrirVenc(Number(this.getAttribute('data-dias'))); }; });
+    $('vc-botones').onclick = function (e) { var b = e.target.closest('button[data-dias]'); if (b) pintarVenc(Number(b.getAttribute('data-dias'))); };
+    $('vc-lista').onclick = function (e) { var li = e.target.closest('li[data-codigo]'); if (li) abrirPago(li.getAttribute('data-codigo')); };
+
+    // ---------- Paso 5: clientes ----------
+    var CLASE_TXT = { Nuevo: 'Nuevo', A: 'A', B: 'B', C: 'C' };
+    function claseEtq(cl) { return cl ? '<span class="clase ' + esc(cl) + '">' + esc(CLASE_TXT[cl] || cl) + '</span>' : ''; }
+    function resumenDe(codigo) { var r = S.cartera && S.cartera.resumenClientes; return (r && r[codigo]) || { activos: 0, capital: 0, clase: 'Nuevo' }; }
+    function filtrarClientes(q) {
+      q = normal(q); var qd = q.replace(/[^0-9a-z]/g, '');
+      return S.clientes.filter(function (c) {
+        return !q || normal(c.nombre).indexOf(q) !== -1 || (qd && (normal(c.documento).indexOf(qd) !== -1 || (c.telefono && c.telefono.indexOf(qd) !== -1)));
+      });
+    }
+    function pintarListaClientes() {
+      var lista = filtrarClientes($('cl-buscar').value).slice().sort(function (a, b) { return normal(a.nombre) < normal(b.nombre) ? -1 : 1; });
+      var total = 0; S.clientes.forEach(function (c) { total += resumenDe(c.codigo).capital; });
+      $('cl-resumen').textContent = S.clientes.length + (S.clientes.length === 1 ? ' cliente' : ' clientes') + ' · capital pendiente ' + rd(total) + '. Toca uno para ver su perfil.';
+      $('cl-lista').innerHTML = lista.length ? lista.slice(0, 200).map(function (c) {
+        var r = resumenDe(c.codigo);
+        return '<li data-cl="' + esc(c.codigo) + '"><div class="arriba"><span>' + esc(c.nombre) + ' ' + claseEtq(r.clase) + '</span><span>' + rd(r.capital) + '</span></div>' +
+          '<div class="abajo"><span>' + esc((c.tipoDoc === 'pasaporte' ? 'Pasaporte ' : '') + docFormato(c)) + (c.telefono ? ' · ' + esc(c.telefono) : '') + '</span><span>' +
+          r.activos + (r.activos === 1 ? ' préstamo activo' : ' préstamos activos') + '</span></div></li>';
+      }).join('') : '<p class="pista">No hay clientes que coincidan.</p>';
+    }
+    $('ini-clientes').onclick = function () { $('cl-buscar').value = ''; pintarListaClientes(); mostrar('clientes'); };
+    $('cl-buscar').oninput = pintarListaClientes;
+    $('cl-lista').onclick = function (e) { var li = e.target.closest('li[data-cl]'); if (li) abrirPerfil(li.getAttribute('data-cl')); };
+
+    // ---------- Paso 5: garantías (formulario que usan Nuevo préstamo y Agregar garantía) ----------
+    var BIEN_TXT = { vehiculo: 'Vehículo', motocicleta: 'Motocicleta', inmueble: 'Inmueble', electrodomestico: 'Electrodoméstico', joya: 'Joya', otro: 'Otro' };
+    var TIPO_GAR_TXT = { garante: 'Garante', codeudor: 'Codeudor solidario', prendaria: 'Garantía prendaria' };
+    function formGarantia(cont, pre) {
+      $(cont).innerHTML =
+        '<label for="' + pre + '-tipo">Qué vas a agregar</label><select id="' + pre + '-tipo"><option value="garante">Garante</option><option value="codeudor">Codeudor solidario</option><option value="prendaria">Garantía prendaria (un bien)</option></select>' +
+        '<div id="' + pre + '-persona"><label for="' + pre + '-nombre">Nombre completo</label><input id="' + pre + '-nombre" autocomplete="off">' +
+        '<div class="fila"><div style="flex:0 0 38%"><label for="' + pre + '-tdoc">Documento</label><select id="' + pre + '-tdoc"><option value="cedula">Cédula</option><option value="pasaporte">Pasaporte</option></select></div>' +
+        '<div><label for="' + pre + '-doc">Número</label><input id="' + pre + '-doc" autocomplete="off"></div></div>' +
+        '<label for="' + pre + '-tel">Teléfono (opcional)</label><input id="' + pre + '-tel" inputmode="tel" autocomplete="off">' +
+        '<label for="' + pre + '-dir">Dirección (opcional)</label><input id="' + pre + '-dir" autocomplete="off"></div>' +
+        '<div id="' + pre + '-bien" hidden><label for="' + pre + '-btipo">Tipo de bien</label><select id="' + pre + '-btipo">' +
+        Object.keys(BIEN_TXT).map(function (k) { return '<option value="' + k + '">' + BIEN_TXT[k] + '</option>'; }).join('') + '</select>' +
+        '<label for="' + pre + '-desc">Descripción (marca, modelo, color, año…)</label><input id="' + pre + '-desc" autocomplete="off">' +
+        '<div class="fila"><div><label for="' + pre + '-valor">Valor (RD$, opcional)</label><input id="' + pre + '-valor" inputmode="numeric"></div>' +
+        '<div><label for="' + pre + '-prop">Propietario (opcional)</label><input id="' + pre + '-prop" autocomplete="off"></div></div>' +
+        '<div id="' + pre + '-veh"><div class="fila"><div><label for="' + pre + '-placa">Placa</label><input id="' + pre + '-placa" autocomplete="off"></div>' +
+        '<div><label for="' + pre + '-chasis">Chasis</label><input id="' + pre + '-chasis" autocomplete="off"></div></div>' +
+        '<label for="' + pre + '-mat">Matrícula</label><input id="' + pre + '-mat" autocomplete="off"></div></div>';
+      function ajustar() {
+        var t = $(pre + '-tipo').value, b = $(pre + '-btipo').value;
+        $(pre + '-persona').hidden = t === 'prendaria';
+        $(pre + '-bien').hidden = t !== 'prendaria';
+        $(pre + '-veh').hidden = !(b === 'vehiculo' || b === 'motocicleta');
+      }
+      $(pre + '-tipo').onchange = ajustar; $(pre + '-btipo').onchange = ajustar;
+      ajustar();
+    }
+    function leerGarantia(pre) {
+      var t = $(pre + '-tipo').value, v = function (s) { return $(pre + '-' + s).value.trim(); };
+      if (t !== 'prendaria') {
+        var g = { tipo: t, nombre: v('nombre').replace(/\s+/g, ' '), tipoDoc: $(pre + '-tdoc').value, documento: v('doc'), telefono: v('tel').replace(/[^0-9]/g, ''), direccion: v('dir') };
+        if (g.nombre.length < 3) return 'Escribe el nombre del ' + (t === 'garante' ? 'garante.' : 'codeudor.');
+        if (g.tipoDoc === 'cedula') { g.documento = g.documento.replace(/[\s-]/g, ''); if (!/^[0-9]{11}$/.test(g.documento)) return 'La cédula debe tener 11 dígitos.'; }
+        else { g.documento = g.documento.toUpperCase().replace(/\s/g, ''); if (!/^[A-Z0-9]{5,20}$/.test(g.documento)) return 'El pasaporte debe tener de 5 a 20 letras o números.'; }
+        if (g.telefono && (g.telefono.length < 7 || g.telefono.length > 15)) return 'Revisa el teléfono.';
+        return g;
+      }
+      var b = { tipo: t, bienTipo: $(pre + '-btipo').value, descripcion: v('desc'), valor: v('valor'), propietario: v('prop') };
+      if (b.descripcion.length < 3) return 'Describe el bien.';
+      if (b.valor !== '') { b.valor = entero(b.valor); if (!(b.valor >= 0)) return 'El valor va en pesos enteros.'; }
+      if (b.bienTipo === 'vehiculo' || b.bienTipo === 'motocicleta') { b.placa = v('placa'); b.chasis = v('chasis'); b.matricula = v('mat'); }
+      return b;
+    }
+    function textoGarantia(g) {
+      if (g.tipo !== 'prendaria') {
+        return '<b>' + TIPO_GAR_TXT[g.tipo] + ':</b> ' + esc(g.nombre) + '<div class="pista">' + esc((g.tipoDoc === 'pasaporte' ? 'Pasaporte ' : 'Cédula ') + docFormato(g)) +
+          (g.telefono ? ' · ' + esc(g.telefono) : '') + (g.direccion ? ' · ' + esc(g.direccion) : '') + '</div>';
+      }
+      var extra = [];
+      if (g.valor !== '' && g.valor !== null && g.valor !== undefined) extra.push('valor ' + rd(g.valor));
+      if (g.propietario) extra.push('de ' + esc(g.propietario));
+      if (g.placa) extra.push('placa ' + esc(g.placa));
+      if (g.chasis) extra.push('chasis ' + esc(g.chasis));
+      if (g.matricula) extra.push('matrícula ' + esc(g.matricula));
+      return '<b>Garantía (' + esc((BIEN_TXT[g.bienTipo] || g.bienTipo).toLowerCase()) + '):</b> ' + esc(g.descripcion) + (extra.length ? '<div class="pista">' + extra.join(' · ') + '</div>' : '');
+    }
+    function pintarGarantiasNuevas() {
+      $('cd-gar-lista').innerHTML = S.garantias.map(function (g, i) {
+        return '<li style="cursor:default"><div class="arriba"><span>' + textoGarantia(g) + '</span><span><button class="peligro chico" data-quitar="' + i + '" style="margin:0">Quitar</button></span></div></li>';
+      }).join('');
+      $('cd-gar').querySelector('summary').textContent = 'Garante, codeudor y garantía (opcional)' + (S.garantias.length ? ' · ' + S.garantias.length + ' agregado' + (S.garantias.length === 1 ? '' : 's') : '');
+    }
+    formGarantia('cd-gar-form', 'cg');
+    $('cd-gar-agregar').onclick = function () {
+      var g = leerGarantia('cg');
+      if (typeof g === 'string') return msg('cd-gar-msg', g);
+      var c = S.cliente || S.clienteNuevo;
+      if (g.tipo !== 'prendaria' && c && c.tipoDoc === g.tipoDoc && c.documento === g.documento) return msg('cd-gar-msg', 'El ' + g.tipo + ' no puede ser el mismo cliente.');
+      if (g.tipo !== 'prendaria' && S.garantias.some(function (y) { return y.tipo === g.tipo && y.tipoDoc === g.tipoDoc && y.documento === g.documento; })) return msg('cd-gar-msg', 'Ya agregaste ese ' + g.tipo + '.');
+      msg('cd-gar-msg', '');
+      S.garantias.push(g);
+      formGarantia('cd-gar-form', 'cg');
+      pintarGarantiasNuevas();
+    };
+    $('cd-gar-lista').onclick = function (e) {
+      var b = e.target.closest('button[data-quitar]'); if (!b) return;
+      S.garantias.splice(Number(b.getAttribute('data-quitar')), 1);
+      pintarGarantiasNuevas();
+    };
+
+    // ---------- Paso 5: perfil del cliente ----------
+    function abrirPerfil(codigo) {
+      llamarConSesion([{ accion: 'perfil', datos: { cliente: codigo } }]).then(function (res) {
+        var r = res[0], falla = !r.ok ? r : (r.datos && r.datos.ok === false ? r.datos : null);
+        if (falla) { alertaSimple(errorDe(falla)); return; }
+        S.perfil = r.datos;
+        pintarPerfil();
+        if (actual !== 'perfil') mostrar('perfil');
+      }, function (e) { if (!(e && e.manejado)) alertaSimple(e.mensaje); });
+    }
+    var EST_CUOTA = { pendiente: 'Pendiente', parcial: 'Parcial', vencida: 'Vencida', parcial_vencida: 'Parcial vencida', saldada: 'Pagada', eliminada: 'Eliminada' };
+    function pintarPerfil() {
+      var pf = S.perfil, c = pf.cliente;
+      $('pf-nombre').innerHTML = esc(c.nombre) + ' ' + claseEtq(pf.clase);
+      $('pf-datos').innerHTML = '<div class="caja"><p>' + esc((c.tipoDoc === 'pasaporte' ? 'Pasaporte ' : 'Cédula ') + docFormato(c)) + ' · ' + esc(c.codigo) + '</p>' +
+        (c.telefono ? '<p><a href="tel:' + esc(c.telefono) + '">' + esc(c.telefono) + '</a></p>' : '') + (c.direccion ? '<p>' + esc(c.direccion) + '</p>' : '') +
+        '<p class="pista">Clase ' + esc(pf.clase) + (pf.clase === 'Nuevo' ? ': todavía no le vence ninguna cuota.' : ': su peor atraso en 12 meses fue de ' + pf.peorAtraso + (pf.peorAtraso === 1 ? ' día.' : ' días.')) + '</p>' +
+        '<p>' + pf.activos + (pf.activos === 1 ? ' préstamo activo' : ' préstamos activos') + ' · capital pendiente <b>' + rd(pf.capitalPendiente) + '</b></p></div>';
+      var avisos = pf.prestamos.filter(function (x) { return x.devolverGarantia; });
+      $('pf-avisos').innerHTML = avisos.map(function (x) { return '<div class="msg aviso">El préstamo ' + esc(x.codigo) + ' está saldado: hay que devolverle la garantía.</div>'; }).join('');
+      $('pf-prestamos').innerHTML = pf.prestamos.length ? pf.prestamos.map(pintarPrestamoPerfil).join('') : '<p class="pista">Este cliente no tiene préstamos.</p>';
+    }
+    function pintarPrestamoPerfil(x) {
+      var k = x.condiciones || {}, activo = x.estado !== 'saldado' && x.estado !== 'anulado' && x.estado !== 'error';
+      var h = '<div class="caja" data-ptm="' + esc(x.codigo) + '"><div class="arriba" style="display:flex;justify-content:space-between;font-weight:600"><span>' + esc(x.codigo) + '</span>' +
+        etiqueta(x.estado, x.diasAtraso) + '</div>';
+      h += '<p class="pista">' + rd(k.monto) + ' · ' + k.tasa + '% mensual · mora ' + k.mora + '% · ' + (METODO[k.metodo] || k.metodo) + (k.metodo === 'irregular' ? '' : ' · ' + k.frecuencia) +
+        ' · desembolso ' + fecha(k.fechaDesembolso) + ' · gracia ' + k.gracia + ' días</p>';
+      if (x.error) h += '<div class="msg error">' + esc(x.error) + '</div>';
+      if (activo) {
+        h += '<p>Capital pendiente <b>' + rd(x.capitalPendiente) + '</b> · saldo total hoy ' + rd(x.saldoTotal) + '</p>';
+        if (x.vencido && x.vencido.total > 0) h += '<p>Para ponerse al día: <b>' + rd(x.vencido.total) + '</b></p>';
+        if (x.proxima) h += '<p>Próxima cuota: ' + fecha(x.proxima.fecha) + ', ' + rd(x.proxima.total) + '</p>';
+        h += '<button class="chico" data-pagar="' + esc(x.codigo) + '">Registrar pago</button>';
+      }
+      if (x.cuotas && x.cuotas.length) {
+        h += '<details><summary>Cuotas (' + x.cuotas.length + ')</summary><table><tr><th>#</th><th>Fecha</th><th>Capital</th><th>Pagado</th><th>Estado</th></tr>' +
+          x.cuotas.map(function (q) { return '<tr><td>' + q.n + '</td><td>' + fecha(q.fecha) + '</td><td>' + rd(q.capital) + '</td><td>' + rd(q.pagado) + '</td><td>' + esc(EST_CUOTA[q.estado] || q.estado) + '</td></tr>'; }).join('') + '</table></details>';
+      }
+      var pg = x.pagos || [];
+      h += '<details><summary>Pagos (' + pg.length + ')</summary>' + (pg.length ? '<table><tr><th>Fecha</th><th>Monto</th><th>Mora</th><th>Interés</th><th>Capital</th></tr>' +
+        pg.map(function (p) {
+          var anu = p.estado === 'anulado';
+          return '<tr' + (anu ? ' class="pista"' : '') + '><td>' + fecha(p.fecha) + (p.prorroga ? ' (prórroga)' : '') + (anu ? ' (anulado)' : '') + '</td><td>' + rd(p.monto) + '</td><td>' + rd(p.mora) + '</td><td>' + rd(p.interes) + '</td><td>' + rd(p.capital) + '</td></tr>' +
+            (anu && p.comentario ? '<tr class="pista"><td colspan="5">Motivo: ' + esc(p.comentario) + '</td></tr>' : '');
+        }).join('') + '</table>' : '<p class="pista">Sin pagos.</p>') + '</details>';
+      var gs = x.garantias || [];
+      h += '<h2>Garantías</h2>' + (gs.length ? gs.map(function (g) {
+        var est = g.estado === 'vigente' ? '' : ' <span class="etq">' + esc(g.estado === 'devuelta' ? 'Devuelta ' + fecha(String(g.cerradoEn).slice(0, 10)) : 'Anulada') + '</span>';
+        var b = '';
+        if (g.estado === 'vigente') {
+          if (g.tipo === 'prendaria' && (x.estado === 'saldado' || x.estado === 'anulado')) b += '<button class="chico" data-devolver="' + esc(g.codigo) + '">Marcar devuelta</button>';
+          b += '<details><summary>Anular (si fue un error)</summary><textarea id="anu-gar-' + esc(g.codigo) + '" placeholder="Motivo (obligatorio)"></textarea>' +
+            '<button class="peligro chico" data-anular-gar="' + esc(g.codigo) + '">Anular</button></details>';
+        } else if (g.comentario) b += '<div class="pista">' + esc(g.comentario) + '</div>';
+        return '<div class="gar">' + textoGarantia(g) + est + b + '</div>';
+      }).join('') : '<p class="pista">Sin garantías.</p>');
+      if (activo) h += '<button class="sec chico" data-agregar-gar="' + esc(x.codigo) + '">Agregar garantía</button>';
+      return h + '</div>';
+    }
+    function accionPerfil(accion, datos, exito) {
+      llamarConSesion([{ accion: accion, datos: datos }, { accion: 'perfil', datos: { cliente: S.perfil.cliente.codigo } }]).then(function (res) {
+        var r = res[0], falla = !r.ok ? r : (r.datos && r.datos.ok === false ? r.datos : null);
+        if (falla) return alertaSimple(errorDe(falla));
+        if (res[1].ok) { S.perfil = res[1].datos; pintarPerfil(); }
+        if (exito) alertaSimple(exito(r.datos));
+      }, function (e) { if (!(e && e.manejado)) alertaSimple(e.mensaje); });
+    }
+    $('pf-prestamos').onclick = function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-pagar')) return abrirPago(b.getAttribute('data-pagar'));
+      if (b.hasAttribute('data-devolver')) return accionPerfil('devolverGarantia', { codigo: b.getAttribute('data-devolver') }, function (d) { return 'Garantía ' + d.codigo + ' marcada devuelta.'; });
+      if (b.hasAttribute('data-anular-gar')) {
+        var cod = b.getAttribute('data-anular-gar'), com = $('anu-gar-' + cod).value.trim();
+        if (!com) return alertaSimple('Escribe el motivo.');
+        return accionPerfil('anularGarantia', { codigo: cod, comentario: com }, function (d) { return 'Garantía ' + d.codigo + ' anulada. No se borra: queda en el historial.'; });
+      }
+      if (b.hasAttribute('data-agregar-gar')) {
+        S.garPrestamo = b.getAttribute('data-agregar-gar');
+        $('ga-titulo').textContent = S.perfil.cliente.nombre + ' · préstamo ' + S.garPrestamo;
+        formGarantia('ga-form', 'ga'); msg('ga-msg', '');
+        mostrar('gar');
+      }
+    };
+    $('ga-guardar').onclick = function () {
+      var g = leerGarantia('ga');
+      if (typeof g === 'string') return msg('ga-msg', g);
+      msg('ga-msg', '');
+      llamarConSesion([{ accion: 'agregarGarantia', datos: { prestamo: S.garPrestamo, garantia: g } }, { accion: 'perfil', datos: { cliente: S.perfil.cliente.codigo } }]).then(function (res) {
+        var r = res[0], falla = !r.ok ? r : (r.datos && r.datos.ok === false ? r.datos : null);
+        if (falla) return msg('ga-msg', errorDe(falla));
+        if (res[1].ok) S.perfil = res[1].datos;
+        pintarPerfil();
+        volver();
+        alertaSimple('Garantía ' + r.datos.codigo + ' agregada.');
+      }, fallaRed('ga-msg'));
+    };
+    $('pf-nuevo').onclick = function () {
+      var c = S.clientes.filter(function (y) { return y.codigo === S.perfil.cliente.codigo; })[0] || S.perfil.cliente;
+      empezarNuevo(true);
+      elegirCliente(c);
+    };
+
     // ---------- Nuevo préstamo: cliente ----------
-    function empezarNuevo() {
-      S.cliente = null; S.clienteNuevo = null;
+    function empezarNuevo(sinMostrar) {
+      S.cliente = null; S.clienteNuevo = null; S.garantias = [];
+      formGarantia('cd-gar-form', 'cg'); pintarGarantiasNuevas(); msg('cd-gar-msg', ''); $('cd-gar').open = false;
       $('nv-buscar').value = ''; $('nv-form').hidden = true; $('nv-nuevo-btn').hidden = false;
       ['nv-doc', 'nv-nombre', 'nv-tel', 'nv-dir'].forEach(function (id) { $(id).value = ''; });
       ponerRadio('tipodoc', 'cedula');
       msg('nv-msg', ''); msg('nv-existe', '');
       pintarClientes();
       llenarCondiciones();
-      mostrar('nuevo');
+      if (!sinMostrar) mostrar('nuevo');
     }
     function docFormato(c) { return c.tipoDoc === 'cedula' && c.documento.length === 11 ? c.documento.slice(0, 3) + '-' + c.documento.slice(3, 10) + '-' + c.documento.slice(10) : c.documento; }
     function pintarClientes() {
@@ -890,6 +1201,7 @@
       if (p.capital !== p.monto) r += '<br>Capital con gastos financiados: ' + rd(p.capital);
       if (p.gastos && p.gastos.monto && p.gastos.modo === 'aparte') r += '<br>Gastos aparte: ' + rd(p.gastos.monto);
       $('pl-resumen').innerHTML = r;
+      $('pl-garantias').innerHTML = S.garantias.length ? '<div class="caja">' + S.garantias.map(function (g) { return '<div class="gar">' + textoGarantia(g) + '</div>'; }).join('') + '</div>' : '';
       $('pl-tabla').innerHTML = '<tr><th>#</th><th>Fecha</th><th>Capital</th><th>Interés</th><th>Cuota</th></tr>' +
         plan.cuotas.map(function (q) { return '<tr><td>' + q.n + '</td><td>' + fecha(q.fecha) + '</td><td>' + rd(q.capital) + '</td><td>' + rd(q.interes) + '</td><td>' + rd(q.total) + '</td></tr>'; }).join('') +
         '<tr><td></td><td><b>Total</b></td><td><b>' + rd(t.capital) + '</b></td><td><b>' + rd(t.interes) + '</b></td><td><b>' + rd(t.total) + '</b></td></tr>';
@@ -899,6 +1211,7 @@
     $('pl-crear').onclick = function () {
       var d = Object.assign({}, S.condiciones);
       if (S.cliente) d.cliente = S.cliente.codigo; else d.clienteNuevo = S.clienteNuevo;
+      if (S.garantias.length) d.garantias = S.garantias;
       llamarConSesion(conRefresco([{ accion: 'crearPrestamo', datos: d }])).then(function (res) {
         var r = res[0];
         if (!r.ok) return msg('pl-msg', errorDe(r));
@@ -908,6 +1221,7 @@
         $('hecho-titulo').textContent = 'Préstamo creado';
         $('hecho-cuerpo').innerHTML = '<div class="msg ok">' + esc(plan.prestamo.codigo) + ' para ' + esc(plan.cliente.nombre) + ' · ' + rd(plan.prestamo.monto) + '</div>' +
           (plan.clienteExistia ? '<div class="msg aviso">Ese documento ya estaba registrado: el préstamo quedó a nombre de ' + esc(plan.cliente.nombre) + ' (' + esc(plan.cliente.codigo) + ').</div>' : '') +
+          (plan.garantias && plan.garantias.length ? '<p>' + plan.garantias.length + (plan.garantias.length === 1 ? ' garantía guardada: ' : ' garantías guardadas: ') + esc(plan.garantias.join(', ')) + '.</p>' : '') +
           '<p>Primera cuota: ' + fecha(plan.cuotas[0].fecha) + ', ' + rd(plan.cuotas[0].total) + '. ' + plan.cuotas.length + (plan.cuotas.length === 1 ? ' cuota.' : ' cuotas.') + '</p>';
         $('hecho-extra').innerHTML = '<details><summary>Anular este préstamo (si fue un error)</summary><label for="hecho-com">Motivo (obligatorio)</label><textarea id="hecho-com"></textarea>' +
           '<div class="msg error" id="hecho-msg" hidden></div><button class="peligro" id="hecho-anular">Anular préstamo</button></details>';
