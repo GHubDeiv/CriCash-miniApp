@@ -78,6 +78,7 @@
     .clase.A { color: var(--verde); } .clase.B { color: var(--ambar); } .clase.C { color: var(--rojo); } .clase.Nuevo { color: var(--link); }
     .clase.D { color: #fff; background: var(--rojo); }
     .etq.renegociado { color: var(--link); }
+    .etq.incobrable { color: #fff; background: var(--rojo); padding: 1px 6px; border-radius: 8px; }
     .vinculado { margin-left: 14px; border-left: 3px solid var(--link); }
     .fecha-grupo { font-weight: 600; margin: 14px 0 2px; }
     .gar { border-top: 1px solid var(--bg); padding: 8px 0; font-size: 15px; }
@@ -299,6 +300,10 @@
     <p class="pista">Más días que C es clase D.</p>
     <label for="cf-cren">Si renegoció en los últimos 12 meses, queda por lo menos en</label>
     <select id="cf-cren"><option value="">Sin mínimo (solo el atraso)</option><option value="B">Clase B</option><option value="C">Clase C</option><option value="D">Clase D</option></select>
+    <div class="fila">
+      <div><label for="cf-cdes">Si saldó con descuento</label><select id="cf-cdes"><option value="">Sin mínimo</option><option value="B">Clase B</option><option value="C">Clase C</option><option value="D">Clase D</option></select></div>
+      <div><label for="cf-cinc">Si tuvo un incobrable</label><select id="cf-cinc"><option value="">Sin mínimo</option><option value="B">Clase B</option><option value="C">Clase C</option><option value="D">Clase D</option></select></div>
+    </div>
     <div class="caja" id="cf-apagado"></div>
     <div class="msg error" id="cf-msg" hidden></div>
     <button id="cf-guardar">Guardar configuración</button>
@@ -564,6 +569,23 @@
     <button id="rn-ver">Ver plan nuevo</button>
   </section>
 
+  <!-- Paso 6: cierres -->
+  <section class="pantalla" id="p-cierre" hidden>
+    <h1 id="ci-h1">Cerrar préstamo</h1>
+    <div class="caja" id="ci-situacion"></div>
+    <div id="ci-monto-caja">
+      <label for="ci-monto">El cliente paga (RD$)</label>
+      <input id="ci-monto" inputmode="numeric" autocomplete="off">
+      <p class="pista">Lo que falta se perdona primero de la mora, después del interés y al final del capital.</p>
+    </div>
+    <label for="ci-motivo">Motivo (obligatorio)</label>
+    <textarea id="ci-motivo" placeholder="Por qué se cierra así"></textarea>
+    <div class="caja" id="ci-resumen" hidden></div>
+    <div class="msg error" id="ci-msg" hidden></div>
+    <button id="ci-ver">Revisar</button>
+    <button class="peligro" id="ci-confirmar" hidden>Confirmar</button>
+  </section>
+
   <section class="pantalla" id="p-renplan" hidden>
     <h1>Plan nuevo</h1>
     <div class="caja" id="rp-resumen"></div>
@@ -629,7 +651,7 @@
         '<div class="fila"><div><label for="' + pre + '-nac">Nacionalidad</label><input id="' + pre + '-nac" autocomplete="off"></div>' +
         '<div><label for="' + pre + '-ocup">Ocupación</label><input id="' + pre + '-ocup" autocomplete="off"></div></div>';
     }
-    var ETIQ = { vencido: 'Vencido', en_gracia: 'En gracia', al_dia: 'Al día', saldado: 'Saldado', anulado: 'Anulado', renegociado: 'Renegociado' };
+    var ETIQ = { vencido: 'Vencido', en_gracia: 'En gracia', al_dia: 'Al día', saldado: 'Saldado', anulado: 'Anulado', renegociado: 'Renegociado', incobrable: 'Incobrable' };
     var METODO = { capital_igual: 'capital igual', vencimiento: 'al vencimiento', irregular: 'irregular' };
     var FREC_DIAS = { semanal: 7, quincenal: 15, mensual: 30 };
     function etiqueta(estado, dias, venceHoy) {
@@ -827,6 +849,7 @@
       $('cf-gastos').value = g.gastos_monto; $('cf-gmodo').value = g.gastos_modo; $('cf-pror').value = g.prorrogas_aviso;
       $('cf-ca').value = g.clase_a_hasta === undefined ? 30 : g.clase_a_hasta; $('cf-cb').value = g.clase_b_hasta === undefined ? 60 : g.clase_b_hasta;
       $('cf-cc').value = g.clase_c_hasta === undefined ? 90 : g.clase_c_hasta; $('cf-cren').value = g.clase_renegociado === undefined ? 'C' : g.clase_renegociado;
+      $('cf-cdes').value = g.clase_descuento === undefined ? 'C' : g.clase_descuento; $('cf-cinc').value = g.clase_incobrable === undefined ? 'D' : g.clase_incobrable;
       msg('cf-msg', ''); pintarApagado();
       mostrar('config');
     }
@@ -838,7 +861,8 @@
         interes_venc: radio('cf-intvenc'), tasa: $('cf-tasa').value, mora: $('cf-mora').value, gracia_semanal: $('cf-gs').value, gracia_quincenal: $('cf-gq').value,
         gracia_mensual: $('cf-gm').value, excedente: $('cf-exced').value, penalidad_tipo: $('cf-pentipo').value, penalidad_valor: $('cf-penval').value || '0',
         gastos_monto: String($('cf-gastos').value).replace(/[,\s]/g, ''), gastos_modo: $('cf-gmodo').value, prorrogas_aviso: $('cf-pror').value,
-        clase_a_hasta: $('cf-ca').value, clase_b_hasta: $('cf-cb').value, clase_c_hasta: $('cf-cc').value, clase_renegociado: $('cf-cren').value };
+        clase_a_hasta: $('cf-ca').value, clase_b_hasta: $('cf-cb').value, clase_c_hasta: $('cf-cc').value, clase_renegociado: $('cf-cren').value,
+        clase_descuento: $('cf-cdes').value, clase_incobrable: $('cf-cinc').value };
       if (!d.frecuencias.length) return msg('cf-msg', 'Marca al menos una frecuencia.');
       if (d.frecuencias.indexOf(d.frecuencia) === -1) return msg('cf-msg', 'La frecuencia por defecto tiene que estar marcada.');
       if (d.metodos.indexOf(d.metodo) === -1) return msg('cf-msg', 'El método por defecto tiene que estar marcado.');
@@ -878,6 +902,12 @@
         '</div>';
       h += '<table id="ind-antiguedad"><tr><th>Antigüedad del atraso</th><th>Préstamos</th><th>Capital</th></tr>' +
         I.antiguedad.map(function (t) { return '<tr><td>' + TRAMO_TXT[t.tramo] + '</td><td>' + t.n + '</td><td>' + rd(t.capital) + '</td></tr>'; }).join('') + '</table>';
+      var dsc = I.descuentos || { mes: 0, total: 0 }, per2 = I.perdidas || { mes: 0, total: 0 }, rec = I.recuperadoIncobrables || { mes: 0, total: 0 }, inc = I.incobrables || { n: 0, saldo: 0 };
+      h += '<div class="tarjetas" id="ind-cierres">' +
+        '<div class="tarjeta"><div class="pista">Descuentos (perdonado)</div><div class="num">' + rd(dsc[per]) + '</div></div>' +
+        '<div class="tarjeta"><div class="pista">Pérdidas (incobrables)</div><div class="num">' + rd(per2[per]) + '</div><div class="pista">Capital al marcarlos</div></div>' +
+        '<div class="tarjeta"><div class="pista">Recuperado de incobrables</div><div class="num">' + rd(rec[per]) + '</div><div class="pista">Ya sumado en lo cobrado</div></div>' +
+        '<div class="tarjeta"><div class="pista">Incobrables hoy</div><div class="num">' + inc.n + '</div><div class="pista">' + rd(inc.saldo) + ' por cobrar</div></div></div>';
       var rn = I.renegociados || { n: 0, capital: 0 };
       h += '<p id="ind-renegociados">Renegociados: <b>' + rn.n + '</b> ' + (rn.n === 1 ? 'préstamo' : 'préstamos') + ' · ' + rd(rn.capital) + ' de capital</p>' +
         (rn.n ? '<p class="pista">Ya están contados arriba según su calendario nuevo.</p>' : '');
@@ -1304,7 +1334,7 @@
         if (actual !== 'perfil') mostrar('perfil');
       }, function (e) { if (!(e && e.manejado)) alertaSimple(e.mensaje); });
     }
-    var EST_CUOTA = { pendiente: 'Pendiente', parcial: 'Parcial', vencida: 'Vencida', parcial_vencida: 'Parcial vencida', saldada: 'Pagada', eliminada: 'Eliminada', renegociada: 'Renegociada' };
+    var EST_CUOTA = { pendiente: 'Pendiente', parcial: 'Parcial', vencida: 'Vencida', parcial_vencida: 'Parcial vencida', saldada: 'Pagada', eliminada: 'Eliminada', renegociada: 'Renegociada', descuento: 'Saldada con descuento', incobrable: 'Incobrable' };
     function pintarPerfil() {
       var pf = S.perfil, c = pf.cliente;
       $('pf-nombre').innerHTML = esc(c.nombre) + ' ' + claseEtq(pf.clase);
@@ -1325,6 +1355,9 @@
       var e = pf.escala || { a: 30, b: 60, c: 90, renegociado: 'C' };
       var t = pf.clase === 'Nuevo' ? 'Clase Nuevo: todavía no le vence ninguna cuota.' : 'Clase ' + pf.clase + (pf.clase === 'D' ? ': cliente malo.' : '.');
       if (pf.renegocio && e.renegociado) t += ' Renegoció en los últimos 12 meses, así que queda por lo menos en ' + e.renegociado + '.';
+      var mk = pf.marcas || {};
+      if (mk.descuento && e.descuento) t += ' Saldó con descuento en los últimos 12 meses: por lo menos ' + e.descuento + '.';
+      if (mk.incobrable && e.incobrable) t += ' Tuvo un préstamo incobrable en los últimos 12 meses: por lo menos ' + e.incobrable + '.';
       return t + ' Escala: A hasta ' + e.a + ' días, B hasta ' + e.b + ', C hasta ' + e.c + ', D más de ' + e.c + '.';
     }
     /** Paso 6: cada préstamo renegociado sale debajo del préstamo nuevo que lo reemplazó. */
@@ -1371,7 +1404,7 @@
       return h;
     }
     function pintarPrestamoPerfil(x, nivel) {
-      var k = x.condiciones || {}, activo = x.estado !== 'saldado' && x.estado !== 'anulado' && x.estado !== 'error' && x.estado !== 'renegociado';
+      var k = x.condiciones || {}, activo = x.estado !== 'saldado' && x.estado !== 'anulado' && x.estado !== 'error' && x.estado !== 'renegociado' && x.estado !== 'incobrable';
       var h = '<div class="caja' + (nivel ? ' vinculado' : '') + '" data-ptm="' + esc(x.codigo) + '"><div class="arriba" style="display:flex;justify-content:space-between;font-weight:600"><span>' + esc(x.codigo) + '</span>' +
         etiqueta(x.estado, x.diasAtraso) + '</div>';
       h += '<p class="pista">' + rd(k.monto) + ' · ' + k.tasa + '% mensual · mora ' + k.mora + '% · ' + (METODO[k.metodo] || k.metodo) + (k.metodo === 'irregular' ? '' : ' · ' + k.frecuencia) +
@@ -1390,13 +1423,32 @@
         h += '<p>Renegociado el ' + fecha(ac.fecha) + (x.prestamoNuevo ? '; sigue en el <b>' + esc(x.prestamoNuevo) + '</b>' : '') + '.</p>' +
           '<p class="pista">Ese día debía capital ' + rd(ac.capital) + ', interés ' + rd(ac.interes) + ' y mora ' + rd(ac.mora) + ', con ' + ac.diasAtraso + (ac.diasAtraso === 1 ? ' día' : ' días') + ' de atraso.</p>';
       }
-      if (x.estado !== 'saldado' && x.estado !== 'renegociado') h += avisoProrrogas(x.prorrogas || 0);
+      // Cierres.
+      var ci = x.cierre;
+      if (ci && ci.tipo === 'descuento') {
+        h += '<p><b>Saldado con descuento</b> el ' + fecha(ci.fecha) + ': pagó ' + rd(ci.pagado) + ' de ' + rd(ci.saldo) + '.</p>' +
+          '<p class="pista">Perdonado ' + rd(ci.perdonadoTotal) + ': mora ' + rd(ci.perdonado.mora) + ', interés ' + rd(ci.perdonado.interes) + ', capital ' + rd(ci.perdonado.capital) + '. Motivo: ' + esc(ci.motivo) + '</p>';
+      }
+      if (ci && ci.tipo === 'incobrable') {
+        h += '<p><b>Incobrable</b> desde el ' + fecha(ci.fecha) + (x.recuperado ? '; ya se recuperó todo.' : '; por cobrar ' + rd(x.saldoTotal) + '.') + '</p>' +
+          '<p class="pista">Ese día debía capital ' + rd(ci.capital) + ', interés ' + rd(ci.interes) + ' y mora ' + rd(ci.mora) + ', con ' + ci.diasAtraso + ' días de atraso. El interés y la mora no siguen corriendo. Motivo: ' + esc(ci.motivo) + '</p>';
+      }
+      if (x.estado === 'incobrable') h += '<button class="chico" data-pagar="' + esc(x.codigo) + '">Registrar recuperación</button>';
+      if (x.deshacerCierre) {
+        h += x.deshacerCierre.ok ? '<details><summary>Deshacer cierre (administrador)</summary><textarea id="dci-' + esc(x.deshacerCierre.codigo) + '" placeholder="Motivo (obligatorio)"></textarea>' +
+          '<button class="peligro chico" data-deshacer-cierre="' + esc(x.deshacerCierre.codigo) + '">Deshacer</button></details>'
+          : '<p class="pista">Deshacer el cierre: ' + esc(x.deshacerCierre.mensaje) + '</p>';
+      }
+      if (x.estado !== 'saldado' && x.estado !== 'renegociado' && x.estado !== 'incobrable') h += avisoProrrogas(x.prorrogas || 0);
       if (activo) {
         h += '<p>Capital pendiente <b>' + rd(x.capitalPendiente) + '</b> · saldo total hoy ' + rd(x.saldoTotal) + '</p>';
         if (x.vencido && x.vencido.total > 0) h += '<p>Para ponerse al día: <b>' + rd(x.vencido.total) + '</b></p>';
         if (x.proxima) h += '<p>Próxima cuota: ' + fecha(x.proxima.fecha) + ', ' + rd(x.proxima.total) + '</p>';
         h += '<button class="chico" data-pagar="' + esc(x.codigo) + '">Registrar pago</button>';
         if (x.renegociable) h += '<button class="sec chico" data-renegociar="' + esc(x.codigo) + '">Renegociar</button>';
+        if (x.descontable || x.incobrableOk) h += '<details><summary>Cerrar el préstamo</summary>' +
+          (x.descontable ? '<button class="sec chico" data-cierre="descuento" data-ptm="' + esc(x.codigo) + '">Saldar con descuento</button>' : '') +
+          (x.incobrableOk ? '<button class="peligro chico" data-cierre="incobrable" data-ptm="' + esc(x.codigo) + '">Marcar incobrable</button>' : '<p class="pista">Incobrable: el prestamista lo marca con más de 90 días de atraso.</p>') + '</details>';
       }
       if (x.deshacer) {
         h += x.deshacer.ok ? '<details><summary>Deshacer renegociación</summary><p class="pista">Se anula este préstamo y el ' + esc(x.prestamoAnterior) + ' vuelve a abrirse como estaba.</p>' +
@@ -1412,7 +1464,7 @@
       h += '<details><summary>Pagos (' + pg.length + ')</summary>' + (pg.length ? '<table><tr><th>Fecha</th><th>Monto</th><th>Mora</th><th>Interés</th><th>Capital</th></tr>' +
         pg.map(function (p) {
           var anu = p.estado === 'anulado';
-          return '<tr' + (anu ? ' class="pista"' : '') + '><td>' + fecha(p.fecha) + (p.prorroga ? ' (prórroga)' : '') + (anu ? ' (anulado)' : '') + '</td><td>' + rd(p.monto) + '</td><td>' + rd(p.mora) + '</td><td>' + rd(p.interes) + '</td><td>' + rd(p.capital) + '</td></tr>' +
+          return '<tr' + (anu ? ' class="pista"' : '') + '><td>' + fecha(p.fecha) + (p.prorroga ? ' (prórroga)' : '') + (p.destino === 'descuento' ? ' (descuento)' : '') + (anu ? ' (anulado)' : '') + '</td><td>' + rd(p.monto) + '</td><td>' + rd(p.mora) + '</td><td>' + rd(p.interes) + '</td><td>' + rd(p.capital) + '</td></tr>' +
             (anu && p.comentario ? '<tr class="pista"><td colspan="5">Motivo: ' + esc(p.comentario) + '</td></tr>' : '');
         }).join('') + '</table>' : '<p class="pista">Sin pagos.</p>') + '</details>';
       var gs = x.garantias || [];
@@ -1443,6 +1495,12 @@
       var b = e.target.closest('button'); if (!b) return;
       if (b.hasAttribute('data-pagar')) return abrirPago(b.getAttribute('data-pagar'));
       if (b.hasAttribute('data-renegociar')) return abrirRenegociar(b.getAttribute('data-renegociar'));
+      if (b.hasAttribute('data-cierre')) return abrirCierre(b.getAttribute('data-cierre'), b.getAttribute('data-ptm'));
+      if (b.hasAttribute('data-deshacer-cierre')) {
+        var codC = b.getAttribute('data-deshacer-cierre'), comC = $('dci-' + codC).value.trim();
+        if (!comC) return alertaSimple('Escribe el motivo.');
+        return accionCierre([{ accion: 'deshacerCierre', datos: { codigo: codC, comentario: comC } }], function (d) { return 'Cierre ' + d.cierre + ' deshecho. El ' + d.prestamo + ' está abierto otra vez.'; });
+      }
       if (b.hasAttribute('data-deshacer')) {
         var codR = b.getAttribute('data-deshacer'), comR = $('des-' + codR).value.trim();
         if (!comR) return alertaSimple('Escribe el motivo.');
@@ -2081,6 +2139,67 @@
         alertaSimple('Renegociación ' + r.datos.renegociacion + ' deshecha. El ' + r.datos.prestamoAnulado + ' quedó anulado y el ' + r.datos.prestamoReabierto + ' está abierto otra vez.');
       }, function (e) { if (!(e && e.manejado)) alertaSimple(e.mensaje); });
     }
+
+    // ---------- Paso 6: cierres ----------
+    function accionCierre(acciones, exito, idMsg) {
+      var cliente = S.perfil.cliente.codigo;
+      return llamarConSesion(conRefresco(acciones.concat([{ accion: 'perfil', datos: { cliente: cliente } }]))).then(function (res) {
+        var r = res[0], falla = !r.ok ? r : (r.datos && r.datos.ok === false ? r.datos : null);
+        if (falla) { if (idMsg) msg(idMsg, errorDe(falla)); else alertaSimple(errorDe(falla)); return false; }
+        guardarRefresco(res, acciones.length + 1);
+        if (res[acciones.length].ok) S.perfil = res[acciones.length].datos;
+        if (actual !== 'perfil') { S.pila = ['inicio']; mostrar('perfil', true); if (tg && tg.BackButton) tg.BackButton.show(); }
+        pintarPerfil();
+        alertaSimple(exito(r.datos));
+        return true;
+      }, function (e) { if (!(e && e.manejado)) { if (idMsg) msg(idMsg, e.mensaje + ' Antes de repetir, abre el perfil y revisa si quedó guardado.'); else alertaSimple(e.mensaje); } });
+    }
+    function abrirCierre(tipo, codigo) {
+      var x = S.perfil.prestamos.filter(function (y) { return y.codigo === codigo; })[0];
+      if (!x) return;
+      S.cie = { tipo: tipo, codigo: codigo, sim: null };
+      $('ci-h1').textContent = tipo === 'descuento' ? 'Saldar con descuento' : 'Marcar incobrable';
+      $('ci-situacion').innerHTML = '<b>' + esc(S.perfil.cliente.nombre) + '</b> · ' + esc(codigo) + ' · ' + etiqueta(x.estado, x.diasAtraso) +
+        '<p>Hoy debe: capital <b>' + rd(x.capitalPendiente) + '</b>, interés <b>' + rd(x.interesALaFecha) + '</b> y mora <b>' + rd(x.moraALaFecha) + '</b>.</p>' +
+        (tipo === 'incobrable' ? '<p class="pista">Sale de la cartera activa y desde hoy no sigue sumando interés ni mora. Lo que cobres después queda como recuperación. La garantía sigue vigente. Solo el administrador lo puede deshacer.</p>'
+          : '<p class="pista">El préstamo queda saldado y sale de la cartera. Solo el administrador lo puede deshacer.</p>');
+      $('ci-monto-caja').hidden = tipo !== 'descuento';
+      $('ci-monto').value = ''; $('ci-motivo').value = '';
+      $('ci-resumen').hidden = true; $('ci-confirmar').hidden = true; $('ci-ver').hidden = false;
+      msg('ci-msg', '');
+      mostrar('cierre');
+    }
+    ['ci-monto', 'ci-motivo'].forEach(function (id) { $(id).addEventListener('input', function () { if (S.cie && S.cie.sim) { S.cie.sim = null; $('ci-resumen').hidden = true; $('ci-confirmar').hidden = true; $('ci-ver').hidden = false; } }); });
+    $('ci-ver').onclick = function () {
+      var c = S.cie, d = { prestamo: c.codigo, tipo: c.tipo };
+      if (c.tipo === 'descuento') { d.monto = entero($('ci-monto').value); if (!(d.monto >= 1)) return msg('ci-msg', 'Escribe lo que paga el cliente, en pesos enteros.'); }
+      if ($('ci-motivo').value.trim().length < 3) return msg('ci-msg', 'Escribe el motivo.');
+      msg('ci-msg', '');
+      llamarConSesion([{ accion: 'simularCierre', datos: d }]).then(function (res) {
+        var r = res[0], falla = !r.ok ? r : (r.datos && r.datos.ok === false ? r.datos : null);
+        if (falla) return msg('ci-msg', errorDe(falla));
+        c.sim = r.datos; c.monto = d.monto;
+        var s = r.datos.situacion, h = '<p>Saldo de hoy: <b>' + rd(s.saldo) + '</b> (capital ' + rd(s.capital) + ', interés ' + rd(s.interes) + ', mora ' + rd(s.mora) + ').</p>';
+        if (c.tipo === 'descuento') {
+          var g = r.datos.desglose, pd = g.perdonado;
+          h += '<p>Paga <b>' + rd(d.monto) + '</b> y se perdonan <b>' + rd(pd.total) + '</b>: mora ' + rd(pd.mora) + ', interés ' + rd(pd.interes) + ', capital ' + rd(pd.capital) + '.</p>';
+          $('ci-confirmar').textContent = 'Confirmar descuento';
+        } else {
+          h += '<p>Pasa a incobrable con ' + s.diasAtraso + (s.diasAtraso === 1 ? ' día' : ' días') + ' de atraso. Cuenta como pérdida de ' + rd(s.capital) + ' de capital.</p>';
+          $('ci-confirmar').textContent = 'Confirmar incobrable';
+        }
+        $('ci-resumen').innerHTML = h; $('ci-resumen').hidden = false; $('ci-confirmar').hidden = false; $('ci-ver').hidden = true;
+      }, fallaRed('ci-msg'));
+    };
+    $('ci-confirmar').onclick = function () {
+      var c = S.cie, s = c.sim.situacion, motivo = $('ci-motivo').value.trim();
+      if (c.tipo === 'descuento') {
+        return accionCierre([{ accion: 'saldarConDescuento', datos: { prestamo: c.codigo, monto: c.monto, motivo: motivo, esperado: { saldo: s.saldo } } }],
+          function (d) { return 'Saldado con descuento (' + d.cierre + '). Pagó ' + rd(d.pagado) + ' y se perdonaron ' + rd(d.perdonado.total) + '.'; }, 'ci-msg');
+      }
+      return accionCierre([{ accion: 'marcarIncobrable', datos: { prestamo: c.codigo, motivo: motivo, esperado: { saldo: s.saldo } } }],
+        function (d) { return 'El ' + d.prestamo + ' quedó incobrable (' + d.cierre + '). Por cobrar: ' + rd(d.situacion.saldo) + '.'; }, 'ci-msg');
+    };
 
     // ---------- Arranque ----------
     if (!initData) { fuera('Abre esta app desde el bot de Telegram.'); return; }
