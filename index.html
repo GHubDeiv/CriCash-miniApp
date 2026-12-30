@@ -122,6 +122,12 @@
       <button class="sec" id="ini-v30" data-dias="30">30 días</button>
     </div>
     <button class="sec" id="ini-clientes">Clientes</button>
+    <h2>Indicadores</h2>
+    <div class="tres" id="ind-periodo">
+      <button class="sec activo" data-periodo="mes">Este mes</button>
+      <button class="sec" data-periodo="total">Desde el inicio</button>
+    </div>
+    <div id="ind-cuerpo"></div>
     <button class="sec" id="ini-actualizar">Actualizar</button>
     <p class="pista" id="ini-fecha"></p>
     <details id="ini-admin" hidden>
@@ -390,7 +396,7 @@
 
     var S = { sesion: '', creandoPin: false, ocupado: false, config: null, hoy: '', esAdmin: false, nombre: '',
               cartera: null, cobros: null, clientes: [], pila: [], prestamo: null, pagoPendiente: null,
-              cliente: null, clienteNuevo: null, condiciones: null, garantias: [], perfil: null, garPrestamo: '', garEditar: null, vencDias: 0, ultimoToque: Date.now(), trasPin: null };
+              cliente: null, clienteNuevo: null, condiciones: null, garantias: [], perfil: null, garPrestamo: '', garEditar: null, vencDias: 0, indic: null, indPeriodo: 'mes', ultimoToque: Date.now(), trasPin: null };
 
     // ---------- Utilidades ----------
     function $(id) { return document.getElementById(id); }
@@ -509,7 +515,7 @@
     function fuera(texto) { $('fuera-texto').textContent = texto; S.pila = []; mostrar('fuera', true); }
 
     // Datos de Inicio, que también usan Cobros, Elegir y Nuevo préstamo.
-    var ACC_INICIO = [{ accion: 'config', datos: {} }, { accion: 'cartera', datos: {} }, { accion: 'cobrosDeHoy', datos: {} }, { accion: 'clientes', datos: {} }];
+    var ACC_INICIO = [{ accion: 'config', datos: {} }, { accion: 'cartera', datos: {} }, { accion: 'cobrosDeHoy', datos: {} }, { accion: 'clientes', datos: {} }, { accion: 'indicadores', datos: {} }];
     function guardarInicio(res) {
       res.forEach(function (r, i) {
         if (!r.ok) return;
@@ -518,6 +524,7 @@
         if (a === 'cartera') S.cartera = r.datos;
         if (a === 'cobrosDeHoy') S.cobros = r.datos;
         if (a === 'clientes') S.clientes = r.datos.clientes;
+        if (a === 'indicadores') S.indic = r.datos;
       });
     }
     // Las acciones que refrescan Inicio van al final de una llamada que guarda algo.
@@ -600,7 +607,34 @@
       $('ini-fecha').textContent = S.hoy ? 'Datos al ' + fecha(S.hoy) + '.' : '';
       $('ini-admin').hidden = !S.esAdmin;
       pintarBotonesVenc();
+      pintarIndicadores();
     }
+    // ---------- Bloque C: indicadores ----------
+    var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    var TRAMO_TXT = { al_dia: 'Al día', '1_30': '1 a 30 días', '31_60': '31 a 60 días', '61_90': '61 a 90 días', mas_90: 'Más de 90 días' };
+    function pctTxt(v) { return v === null || v === undefined ? '—' : String(v).replace('.', ',') + '%'; }
+    function pintarIndicadores() {
+      var I = S.indic;
+      if (!I) { $('ind-cuerpo').innerHTML = ''; return; }
+      var per = S.indPeriodo || 'mes', esMes = per === 'mes';
+      document.querySelectorAll('#ind-periodo button').forEach(function (b) { b.classList.toggle('activo', b.getAttribute('data-periodo') === per); });
+      var nombreMes = MESES[Number(I.mes.slice(5, 7)) - 1] + ' ' + I.mes.slice(0, 4);
+      var rend = esMes ? I.rendimiento.mes : I.rendimiento.total;
+      var h = '<div class="tarjetas">' +
+        '<div class="tarjeta ancha"><div class="pista">Beneficio cobrado ' + (esMes ? 'en ' + nombreMes : 'desde el inicio') + ' (interés + mora)</div>' +
+        '<div class="num" id="ind-beneficio">' + rd(I.beneficio[per]) + ' <span style="font-size:15px;font-weight:600">· ' + pctTxt(rend) + '</span></div>' +
+        '<div class="pista">' + (esMes ? 'El % es sobre la cartera de hoy.' : 'El % es sobre todo lo prestado.') + ' No es ganancia neta: no descuenta tus gastos ni lo que no se cobre.</div></div>' +
+        '<div class="tarjeta"><div class="pista">Prestado</div><div class="num">' + rd(I.prestado[per]) + '</div></div>' +
+        '<div class="tarjeta"><div class="pista">Capital recuperado</div><div class="num">' + rd(I.recuperado[per]) + '</div></div>' +
+        '<div class="tarjeta"><div class="pista">Cargos aparte</div><div class="num">' + rd(I.cargos[per]) + '</div><div class="pista">Gastos de desembolso y penalidades</div></div>' +
+        '<div class="tarjeta"><div class="pista">Morosidad (más de 30 días)</div><div class="num">' + pctTxt(I.morosidad.pct) + '</div><div class="pista">' + rd(I.morosidad.capital) + ' de capital</div></div>' +
+        '</div>';
+      h += '<table id="ind-antiguedad"><tr><th>Antigüedad del atraso</th><th>Préstamos</th><th>Capital</th></tr>' +
+        I.antiguedad.map(function (t) { return '<tr><td>' + TRAMO_TXT[t.tramo] + '</td><td>' + t.n + '</td><td>' + rd(t.capital) + '</td></tr>'; }).join('') + '</table>';
+      if (I.errores) h += '<p class="pista">' + I.errores + (I.errores === 1 ? ' préstamo no se pudo calcular.' : ' préstamos no se pudieron calcular.') + '</p>';
+      $('ind-cuerpo').innerHTML = h;
+    }
+    $('ind-periodo').onclick = function (e) { var b = e.target.closest('button[data-periodo]'); if (!b) return; S.indPeriodo = b.getAttribute('data-periodo'); pintarIndicadores(); };
     $('ini-actualizar').onclick = function () {
       llamarConSesion(ACC_INICIO).then(function (res) { guardarInicio(res); pintarInicio(); }, function () {});
     };
