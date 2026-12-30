@@ -115,6 +115,10 @@
     <button id="ini-cobros">Cobros de hoy</button>
     <button id="ini-pago">Registrar pago</button>
     <button id="ini-nuevo">Nuevo préstamo</button>
+    <div class="fila">
+      <div><button class="sec" id="ini-cotizar">Cotizar</button></div>
+      <div><button class="sec" id="ini-solic">Solicitudes</button></div>
+    </div>
     <h2>Próximos vencimientos</h2>
     <div class="tres">
       <button class="sec" id="ini-v0" data-dias="0">Hoy</button>
@@ -312,6 +316,75 @@
     <button id="ga-guardar">Guardar</button>
   </section>
 
+  <!-- Bloque E: cotizador -->
+  <section class="pantalla" id="p-cot" hidden>
+    <h1>Cotizar</h1>
+    <p class="pista">No se guarda nada hasta que pulses «Guardar como solicitud».</p>
+    <label for="ct-monto">Monto (RD$)</label>
+    <input id="ct-monto" inputmode="numeric" autocomplete="off">
+    <div class="fila">
+      <div><label for="ct-tasa">Tasa mensual (%)</label><input id="ct-tasa" inputmode="decimal"></div>
+      <div><label for="ct-mora">Mora mensual (%)</label><input id="ct-mora" inputmode="decimal"></div>
+    </div>
+    <label for="ct-metodo">Método</label>
+    <select id="ct-metodo">
+      <option value="capital_igual">Capital igual (la cuota baja)</option>
+      <option value="vencimiento">Al vencimiento</option>
+    </select>
+    <div id="ct-venc-caja" hidden>
+      <label>Interés</label>
+      <div class="opciones">
+        <label><input type="radio" name="ctvenc" value="periodico" checked>Cada período</label>
+        <label><input type="radio" name="ctvenc" value="final">Todo al final</label>
+      </div>
+    </div>
+    <div class="fila">
+      <div><label for="ct-frec">Frecuencia</label>
+        <select id="ct-frec"><option value="semanal">Semanal</option><option value="quincenal">Quincenal</option><option value="mensual">Mensual</option></select></div>
+      <div><label for="ct-n">Número de cuotas</label><input id="ct-n" inputmode="numeric"></div>
+    </div>
+    <div class="fila">
+      <div><label for="ct-desem">Desembolso estimado</label><input id="ct-desem" type="date"></div>
+      <div><label for="ct-primer">Primer pago</label><input id="ct-primer" type="date"></div>
+    </div>
+    <div class="msg error" id="ct-msg" hidden></div>
+    <button id="ct-ver">Ver plan</button>
+    <div id="ct-plan" hidden>
+      <h2>Plan</h2>
+      <p id="ct-resumen"></p>
+      <table id="ct-tabla"></table>
+      <h2>Solicitante</h2>
+      <label for="ct-nombre">Nombre (va en el PDF; obligatorio para guardar)</label>
+      <input id="ct-nombre" autocomplete="off">
+      <label for="ct-tel">Teléfono (obligatorio para guardar)</label>
+      <input id="ct-tel" inputmode="tel" autocomplete="off" data-mascara="tel" placeholder="000-000-0000">
+      <label>Documento (opcional)</label>
+      <div class="opciones">
+        <label><input type="radio" name="cttipodoc" value="cedula" checked>Cédula</label>
+        <label><input type="radio" name="cttipodoc" value="pasaporte">Pasaporte</label>
+      </div>
+      <input id="ct-doc" autocomplete="off" data-mascara="cedula" data-tipo-radio="cttipodoc" placeholder="000-0000000-0" aria-label="Número de documento">
+      <div class="msg aviso" id="ct-existe" hidden></div>
+      <div class="msg" id="ct-msg2" hidden></div>
+      <button id="ct-pdf">Enviar PDF</button>
+      <button class="sec" id="ct-guardar">Guardar como solicitud</button>
+    </div>
+  </section>
+
+  <!-- Bloque E: solicitudes -->
+  <section class="pantalla" id="p-sol" hidden>
+    <h1>Solicitudes</h1>
+    <div class="msg error" id="sl-msg" hidden></div>
+    <div id="sl-cuerpo"></div>
+    <button class="sec" id="sl-cotizar">Nueva cotización</button>
+  </section>
+  <section class="pantalla" id="p-sold" hidden>
+    <h1 id="sd-titulo">Solicitud</h1>
+    <div class="caja" id="sd-datos"></div>
+    <div class="msg" id="sd-msg" hidden></div>
+    <div id="sd-acciones"></div>
+  </section>
+
   <!-- Nuevo préstamo: cliente -->
   <section class="pantalla" id="p-nuevo" hidden>
     <h1>Nuevo préstamo</h1>
@@ -444,7 +517,7 @@
 
     var S = { sesion: '', creandoPin: false, ocupado: false, config: null, hoy: '', esAdmin: false, nombre: '',
               cartera: null, cobros: null, clientes: [], pila: [], prestamo: null, pagoPendiente: null,
-              cliente: null, clienteNuevo: null, condiciones: null, garantias: [], perfil: null, garPrestamo: '', garEditar: null, vencDias: 0, indic: null, indPeriodo: 'mes', ultimoToque: Date.now(), trasPin: null };
+              cliente: null, clienteNuevo: null, condiciones: null, garantias: [], perfil: null, garPrestamo: '', garEditar: null, vencDias: 0, indic: null, cot: null, solicitudes: [], solicitud: null, solActual: '', indPeriodo: 'mes', ultimoToque: Date.now(), trasPin: null };
 
     // ---------- Utilidades ----------
     function $(id) { return document.getElementById(id); }
@@ -1341,7 +1414,7 @@
 
     // ---------- Nuevo préstamo: cliente ----------
     function empezarNuevo(sinMostrar) {
-      S.cliente = null; S.clienteNuevo = null; S.garantias = [];
+      S.cliente = null; S.clienteNuevo = null; S.garantias = []; S.solicitud = null;
       formGarantia('cd-gar-form', 'cg'); pintarGarantiasNuevas(); msg('cd-gar-msg', ''); $('cd-gar').open = false;
       $('nv-buscar').value = ''; $('nv-form').hidden = true; $('nv-nuevo-btn').hidden = false;
       $('nv-mas').innerHTML = camposMas('nv');
@@ -1413,7 +1486,8 @@
     function pintarClienteCond() {
       var c = S.cliente || S.clienteNuevo;
       $('cd-cliente').innerHTML = '<b>' + esc(c.nombre) + '</b><div class="pista">' + esc((c.tipoDoc === 'pasaporte' ? 'Pasaporte ' : 'Cédula ') + docFormato(c)) +
-        (S.clienteNuevo ? ' · cliente nuevo, se guarda al crear el préstamo' : ' · ' + esc(c.codigo)) + '</div>';
+        (S.clienteNuevo ? ' · cliente nuevo, se guarda al crear el préstamo' : ' · ' + esc(c.codigo)) + '</div>' +
+        (S.solicitud ? '<div class="pista">Viene de la solicitud ' + esc(S.solicitud.codigo) + '; al crear el préstamo queda aprobada.</div>' : '');
     }
     function graciaDe(frec, metodo) { var g = S.config || {}; return metodo === 'irregular' ? g.gracia_mensual : g['gracia_' + frec]; }
     function llenarCondiciones() {
@@ -1538,14 +1612,17 @@
       if (S.garantias.length) d.garantias = S.garantias;
       if ($('cd-pagare').checked) d.pagareNotarial = true;
       if ($('cd-nota').value.trim()) d.nota = $('cd-nota').value.trim();
+      if (S.solicitud) d.solicitud = S.solicitud.codigo;
       llamarConSesion(conRefresco([{ accion: 'crearPrestamo', datos: d }])).then(function (res) {
         var r = res[0];
         if (!r.ok) return msg('pl-msg', errorDe(r));
         guardarRefresco(res, 1);
         var plan = r.datos;
+        S.solicitud = null;
         if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
         $('hecho-titulo').textContent = 'Préstamo creado';
         $('hecho-cuerpo').innerHTML = '<div class="msg ok">' + esc(plan.prestamo.codigo) + ' para ' + esc(plan.cliente.nombre) + ' · ' + rd(plan.prestamo.monto) + '</div>' +
+          (plan.solicitud ? '<p>La solicitud ' + esc(plan.solicitud) + ' quedó aprobada.</p>' : '') +
           (plan.clienteExistia ? '<div class="msg aviso">Ese documento ya estaba registrado: el préstamo quedó a nombre de ' + esc(plan.cliente.nombre) + ' (' + esc(plan.cliente.codigo) + ').</div>' : '') +
           (plan.garantias && plan.garantias.length ? '<p>' + plan.garantias.length + (plan.garantias.length === 1 ? ' garantía guardada: ' : ' garantías guardadas: ') + esc(plan.garantias.join(', ')) + '.</p>' : '') +
           '<p>Primera cuota: ' + fecha(plan.cuotas[0].fecha) + ', ' + rd(plan.cuotas[0].total) + '. ' + plan.cuotas.length + (plan.cuotas.length === 1 ? ' cuota.' : ' cuotas.') + '</p>';
@@ -1556,6 +1633,224 @@
         mostrar('hecho', true);
       }, fallaRed('pl-msg'));
     };
+
+    // ---------- Bloque E: cotizador y solicitudes ----------
+    var ESTADO_SOL = { pendiente: 'Pendiente', aprobada: 'Aprobada', rechazada: 'Rechazada', desistio: 'Desistió' };
+    var CLASE_SOL = { pendiente: 'en_gracia', aprobada: 'al_dia', rechazada: 'vencido', desistio: 'anulado' };
+    function abrirCotizar() {
+      var g = S.config || {};
+      var mets = metodosOfrecidos(g).filter(function (x) { return x !== 'irregular'; }), frecs = listaCfg(g.frecuencias);
+      Array.from($('ct-metodo').options).forEach(function (o) { o.hidden = mets.indexOf(o.value) === -1; o.disabled = o.hidden; });
+      Array.from($('ct-frec').options).forEach(function (o) { o.hidden = frecs.indexOf(o.value) === -1; o.disabled = o.hidden; });
+      $('ct-metodo').value = mets.indexOf(g.metodo) !== -1 ? g.metodo : mets[0];
+      $('ct-frec').value = frecs.indexOf(g.frecuencia) !== -1 ? g.frecuencia : frecs[0];
+      ponerRadio('ctvenc', g.interes_venc || 'periodico');
+      $('ct-monto').value = ''; $('ct-n').value = ''; $('ct-tasa').value = g.tasa; $('ct-mora').value = g.mora;
+      $('ct-desem').value = S.hoy; $('ct-desem').min = S.hoy;
+      ['ct-nombre', 'ct-tel', 'ct-doc'].forEach(function (id) { $(id).value = ''; });
+      ponerRadio('cttipodoc', 'cedula');
+      ajustarCot(true);
+      msg('ct-msg', ''); msg('ct-msg2', ''); msg('ct-existe', '');
+      mostrar('cot');
+    }
+    function ajustarCot(reponerFecha) {
+      $('ct-venc-caja').hidden = $('ct-metodo').value !== 'vencimiento';
+      if (reponerFecha) $('ct-primer').value = sumarDias($('ct-desem').value, FREC_DIAS[$('ct-frec').value] || 30);
+      $('ct-plan').hidden = true; S.cot = null; // cambiar una condición pide ver el plan otra vez
+    }
+    $('ini-cotizar').onclick = abrirCotizar;
+    $('sl-cotizar').onclick = abrirCotizar;
+    $('ct-metodo').onchange = function () { ajustarCot(false); };
+    $('ct-frec').onchange = function () { ajustarCot(true); };
+    $('ct-desem').onchange = function () { ajustarCot(true); };
+    ['ct-monto', 'ct-tasa', 'ct-mora', 'ct-n', 'ct-primer'].forEach(function (id) { $(id).addEventListener('input', function () { ajustarCot(false); }); });
+    $('ct-primer').onchange = function () { ajustarCot(false); };
+    document.querySelectorAll('input[name="ctvenc"]').forEach(function (r) { r.onchange = function () { ajustarCot(false); }; });
+    function leerCotizacion() {
+      var monto = entero($('ct-monto').value);
+      if (!(monto > 0)) return 'Escribe el monto en pesos enteros.';
+      var tasa = numero($('ct-tasa').value), mora = numero($('ct-mora').value);
+      if (!(tasa >= 0) || tasa > 100) return 'Revisa la tasa.';
+      if (!(mora >= 0) || mora > 100) return 'Revisa la mora.';
+      var n = entero($('ct-n').value);
+      if (!(n >= 1)) return 'Escribe el número de cuotas.';
+      if (!$('ct-desem').value) return 'Escribe la fecha estimada del desembolso.';
+      if (!$('ct-primer').value) return 'Escribe la fecha del primer pago.';
+      var d = { monto: monto, tasa: tasa, mora: mora, metodo: $('ct-metodo').value, frecuencia: $('ct-frec').value, nCuotas: n,
+                fechaDesembolso: $('ct-desem').value, fechaPrimerPago: $('ct-primer').value };
+      if (d.metodo === 'vencimiento') d.interesVenc = radio('ctvenc');
+      return d;
+    }
+    function tablaPlan(plan) {
+      var t = plan.totales;
+      return '<tr><th>#</th><th>Fecha</th><th>Capital</th><th>Interés</th><th>Cuota</th></tr>' +
+        plan.cuotas.map(function (q) { return '<tr><td>' + q.n + '</td><td>' + fecha(q.fecha) + '</td><td>' + rd(q.capital) + '</td><td>' + rd(q.interes) + '</td><td>' + rd(q.total) + '</td></tr>'; }).join('') +
+        '<tr><td></td><td><b>Total</b></td><td><b>' + rd(t.capital) + '</b></td><td><b>' + rd(t.interes) + '</b></td><td><b>' + rd(t.total) + '</b></td></tr>';
+    }
+    $('ct-ver').onclick = function () {
+      var d = leerCotizacion();
+      if (typeof d === 'string') return msg('ct-msg', d);
+      msg('ct-msg', '');
+      llamarConSesion([{ accion: 'plan', datos: d }]).then(function (res) {
+        var r = res[0];
+        if (!r.ok) return msg('ct-msg', errorDe(r));
+        S.cot = d;
+        var p = r.datos.prestamo;
+        $('ct-resumen').innerHTML = rd(p.monto) + ' · ' + p.tasa + '% mensual · ' + (METODO[p.metodo] || p.metodo) + ' · ' + r.datos.cuotas.length +
+          (r.datos.cuotas.length === 1 ? ' cuota' : ' cuotas') + '<br>Total a pagar: <b>' + rd(r.datos.totales.total) + '</b>';
+        $('ct-tabla').innerHTML = tablaPlan(r.datos);
+        $('ct-plan').hidden = false;
+        msg('ct-msg2', '');
+      }, fallaRed('ct-msg'));
+    };
+    function docCot() {
+      var tipo = radio('cttipodoc'), n = $('ct-doc').value.trim();
+      return tipo === 'cedula' ? { tipo: tipo, numero: n.replace(/[\s-]/g, '') } : { tipo: tipo, numero: n.toUpperCase().replace(/\s/g, '') };
+    }
+    function revisarDocCot() {
+      var d = docCot(), ya = d.numero ? clientePorDocumento(d) : null;
+      if (ya) msg('ct-existe', 'Ya es cliente: ' + ya.nombre + ' (' + ya.codigo + '). La solicitud queda a su nombre.', 'aviso'); else msg('ct-existe', '');
+    }
+    $('ct-doc').addEventListener('input', revisarDocCot);
+    document.querySelectorAll('input[name="cttipodoc"]').forEach(function (r) { r.onchange = revisarDocCot; });
+    $('ct-pdf').onclick = function () {
+      if (!S.cot) return msg('ct-msg2', 'Pulsa «Ver plan» primero.');
+      msg('ct-msg2', '');
+      llamarConSesion([{ accion: 'enviarCotizacionPdf', datos: { condiciones: S.cot, nombre: $('ct-nombre').value.trim() } }]).then(function (res) {
+        var r = res[0];
+        if (!r.ok) return msg('ct-msg2', errorDe(r));
+        msg('ct-msg2', 'Te envié el PDF por Telegram, en el chat con el bot. Desde ahí lo puedes reenviar.', 'ok');
+      }, fallaRed('ct-msg2'));
+    };
+    $('ct-guardar').onclick = function () {
+      if (!S.cot) return msg('ct-msg2', 'Pulsa «Ver plan» primero.');
+      var nombre = $('ct-nombre').value.trim().replace(/\s+/g, ' ');
+      if (nombre.length < 3) return msg('ct-msg2', 'Escribe el nombre del solicitante.');
+      var tel = $('ct-tel').value.replace(/[^0-9]/g, '');
+      if (tel.length < 7 || tel.length > 15) return msg('ct-msg2', 'Escribe el teléfono del solicitante.');
+      var doc = docCot();
+      if (doc.numero && doc.tipo === 'cedula' && !/^[0-9]{11}$/.test(doc.numero)) return msg('ct-msg2', 'La cédula debe tener 11 dígitos (o déjala vacía).');
+      if (doc.numero && doc.tipo === 'pasaporte' && !/^[A-Z0-9]{5,20}$/.test(doc.numero)) return msg('ct-msg2', 'El pasaporte debe tener de 5 a 20 letras o números.');
+      msg('ct-msg2', '');
+      var d = { condiciones: S.cot, nombre: nombre, telefono: tel };
+      if (doc.numero) { d.tipoDoc = doc.tipo; d.documento = doc.numero; }
+      llamarConSesion([{ accion: 'guardarSolicitud', datos: d }, { accion: 'solicitudes', datos: {} }]).then(function (res) {
+        var r = res[0];
+        if (!r.ok) return msg('ct-msg2', errorDe(r));
+        if (res[1].ok) S.solicitudes = res[1].datos.solicitudes;
+        $('hecho-titulo').textContent = 'Solicitud guardada';
+        $('hecho-cuerpo').innerHTML = '<div class="msg ok">' + esc(r.datos.codigo) + ' para ' + esc(nombre) + ' · ' + rd(S.cot.monto) + '</div>' +
+          (r.datos.cliente ? '<p>Ya es cliente: ' + esc(r.datos.cliente.nombre) + ' (' + esc(r.datos.cliente.codigo) + ').</p>' : '') +
+          '<p>Queda pendiente hasta que la apruebes, la rechaces o marques que desistió.</p>';
+        $('hecho-extra').innerHTML = '<button class="sec" id="hecho-sol">Ver solicitudes</button>';
+        $('hecho-sol').onclick = function () { S.pila = ['inicio']; pintarSolicitudes(); mostrar('sol', true); if (tg && tg.BackButton) tg.BackButton.show(); };
+        S.pila = [];
+        mostrar('hecho', true);
+      }, fallaRed('ct-msg2'));
+    };
+
+    function itemSolicitud(s) {
+      return '<li data-sol="' + esc(s.codigo) + '"><div class="arriba"><span>' + esc(s.nombre) + '</span><span>' + rd(s.monto) + '</span></div>' +
+        '<div class="abajo"><span>' + s.nCuotas + ' ' + (s.nCuotas === 1 ? 'cuota' : 'cuotas') + ' ' + esc(s.frecuencia === 'mensual' ? 'mensuales' : s.frecuencia === 'quincenal' ? 'quincenales' : 'semanales') +
+        ' · ' + esc(fecha(String(s.creadoEn).slice(0, 10))) + '</span><span class="etq ' + (CLASE_SOL[s.estado] || '') + '">' + esc(ESTADO_SOL[s.estado] || s.estado) + '</span></div></li>';
+    }
+    function pintarSolicitudes() {
+      var l = S.solicitudes || [], pend = l.filter(function (s) { return s.estado === 'pendiente'; }), otras = l.filter(function (s) { return s.estado !== 'pendiente'; });
+      $('sl-cuerpo').innerHTML = !l.length ? '<p class="pista">Todavía no hay solicitudes. Crea una desde «Cotizar».</p>' :
+        '<h2>Pendientes (' + pend.length + ')</h2>' + (pend.length ? '<ul class="lista">' + pend.map(itemSolicitud).join('') + '</ul>' : '<p class="pista">No hay pendientes.</p>') +
+        (otras.length ? '<h2>Cerradas</h2><ul class="lista">' + otras.map(itemSolicitud).join('') + '</ul>' : '');
+    }
+    function abrirSolicitudes() {
+      msg('sl-msg', '');
+      llamarConSesion([{ accion: 'solicitudes', datos: {} }]).then(function (res) {
+        var r = res[0];
+        if (!r.ok) { S.solicitudes = []; pintarSolicitudes(); mostrar('sol'); return msg('sl-msg', errorDe(r)); }
+        S.solicitudes = r.datos.solicitudes;
+        pintarSolicitudes();
+        mostrar('sol');
+      }, function (e) { if (e && e.manejado) return; alertaSimple((e && e.mensaje) || 'Algo falló; intenta de nuevo.'); });
+    }
+    $('ini-solic').onclick = abrirSolicitudes;
+    $('sl-cuerpo').onclick = function (e) { var li = e.target.closest('li[data-sol]'); if (li) abrirSolicitud(li.getAttribute('data-sol')); };
+    function solicitudDe(codigo) { return (S.solicitudes || []).filter(function (s) { return s.codigo === codigo; })[0]; }
+    function abrirSolicitud(codigo, sinMostrar) {
+      var s = solicitudDe(codigo); if (!s) return;
+      S.solActual = codigo;
+      $('sd-titulo').textContent = 'Solicitud ' + s.codigo;
+      var doc = s.documento ? (s.tipoDoc === 'pasaporte' ? 'Pasaporte ' : 'Cédula ') + docFormato({ tipoDoc: s.tipoDoc, documento: s.documento }) : 'Sin documento';
+      var metodo = (METODO[s.metodo] || s.metodo) + (s.metodo === 'vencimiento' ? (s.interesVenc === 'final' ? ', interés al final' : ', interés cada período') : '');
+      $('sd-datos').innerHTML = '<b>' + esc(s.nombre) + '</b> <span class="etq ' + (CLASE_SOL[s.estado] || '') + '">' + esc(ESTADO_SOL[s.estado] || s.estado) + '</span>' +
+        '<div class="pista">' + esc(telFormato(s.telefono)) + ' · ' + esc(doc) + (s.clienteNombre ? ' · cliente ' + esc(s.clienteNombre) + ' (' + esc(s.cliente) + ')' : '') + '</div>' +
+        '<p>' + rd(s.monto) + ' · ' + s.tasa + '% mensual · mora ' + s.mora + '% · ' + esc(metodo) + '<br>' + s.nCuotas + ' ' + (s.nCuotas === 1 ? 'cuota' : 'cuotas') + ' ' + esc(s.frecuencia) +
+        ', desde ' + esc(fecha(s.fechaPrimerPago)) + (s.totales ? '<br>Total a pagar: <b>' + rd(s.totales.total) + '</b>' : '') + '</p>' +
+        (s.codigoPrestamo ? '<p>Préstamo: <b>' + esc(s.codigoPrestamo) + '</b></p>' : '') +
+        (s.comentario ? '<p class="pista">Comentario: ' + esc(s.comentario) + '</p>' : '') +
+        '<p class="pista">Creada el ' + esc(fecha(String(s.creadoEn).slice(0, 10))) + (s.cambiadoEn ? ' · cambió el ' + esc(fecha(String(s.cambiadoEn).slice(0, 10))) : '') + '</p>';
+      var a = '';
+      if (s.estado === 'pendiente') {
+        a = '<button id="sd-aprobar">Aprobar y crear el préstamo</button><button class="sec" id="sd-pdf">Reenviar PDF</button>' +
+          '<details><summary>Rechazar o marcar que desistió</summary><label for="sd-com">Motivo (obligatorio)</label><textarea id="sd-com"></textarea>' +
+          '<button class="peligro" id="sd-rechazar">Rechazar</button><button class="sec" id="sd-desistio">Desistió</button></details>';
+      } else if (s.estado === 'aprobada') {
+        a = '<button class="sec" id="sd-pdf">Reenviar PDF</button>';
+      } else {
+        a = '<button class="sec" id="sd-pdf">Reenviar PDF</button><details><summary>Volver a pendiente</summary><label for="sd-com">Comentario (obligatorio)</label>' +
+          '<textarea id="sd-com"></textarea><button class="sec" id="sd-reabrir">Volver a pendiente</button></details>';
+      }
+      $('sd-acciones').innerHTML = a;
+      $('sd-pdf').onclick = function () {
+        msg('sd-msg', '');
+        llamarConSesion([{ accion: 'enviarCotizacionPdf', datos: { solicitud: s.codigo } }]).then(function (res) {
+          var r = res[0];
+          if (!r.ok) return msg('sd-msg', errorDe(r));
+          msg('sd-msg', 'Te envié el PDF por Telegram, en el chat con el bot.', 'ok');
+        }, fallaRed('sd-msg'));
+      };
+      if ($('sd-aprobar')) $('sd-aprobar').onclick = function () { aprobarSolicitud(s); };
+      [['sd-rechazar', 'rechazada'], ['sd-desistio', 'desistio'], ['sd-reabrir', 'pendiente']].forEach(function (par) {
+        if ($(par[0])) $(par[0]).onclick = function () { cambiarSolicitud(s.codigo, par[1]); };
+      });
+      msg('sd-msg', '');
+      if (!sinMostrar) mostrar('sold');
+    }
+    function cambiarSolicitud(codigo, estado) {
+      var com = $('sd-com').value.trim();
+      if (!com) return msg('sd-msg', estado === 'pendiente' ? 'Escribe el comentario.' : 'Escribe el motivo.');
+      llamarConSesion([{ accion: 'cambiarSolicitud', datos: { codigo: codigo, estado: estado, comentario: com } }, { accion: 'solicitudes', datos: {} }]).then(function (res) {
+        var r = res[0];
+        if (!r.ok) return msg('sd-msg', errorDe(r));
+        if (res[1].ok) S.solicitudes = res[1].datos.solicitudes;
+        pintarSolicitudes();
+        abrirSolicitud(codigo, true);
+        msg('sd-msg', estado === 'pendiente' ? 'La solicitud volvió a pendiente.' : estado === 'rechazada' ? 'Solicitud rechazada.' : 'Marcada como desistió.', 'ok');
+      }, fallaRed('sd-msg'));
+    }
+    // Aprobar: abre Nuevo préstamo con los datos de la solicitud.
+    function aprobarSolicitud(s) {
+      empezarNuevo(true);
+      S.solicitud = s;
+      var mets = metodosOfrecidos(S.config || {});
+      if (mets.indexOf(s.metodo) !== -1) $('cd-metodo').value = s.metodo;
+      if (listaCfg((S.config || {}).frecuencias).indexOf(s.frecuencia) !== -1) $('cd-frec').value = s.frecuencia;
+      ponerRadio('intvenc', s.interesVenc || 'periodico');
+      ajustarMetodo(true);
+      if (s.fechaDesembolso === S.hoy && s.fechaPrimerPago) $('cd-primer').value = s.fechaPrimerPago;
+      $('cd-monto').value = String(s.monto); $('cd-tasa').value = s.tasa; $('cd-mora').value = s.mora; $('cd-n').value = String(s.nCuotas);
+      var c = (s.cliente && S.clientes.filter(function (y) { return y.codigo === s.cliente; })[0]) ||
+        (s.documento && clientePorDocumento({ tipo: s.tipoDoc, numero: s.documento }));
+      if (c) return elegirCliente(c);
+      if (s.documento) {
+        S.clienteNuevo = { tipoDoc: s.tipoDoc, documento: s.documento, nombre: s.nombre, telefono: s.telefono, direccion: '', apodo: '', estadoCivil: '', nacionalidad: '', ocupacion: '' };
+        pintarClienteCond();
+        return mostrar('cond');
+      }
+      // Sin documento: el formulario de cliente nuevo con nombre y teléfono, y se pide la cédula.
+      $('nv-form').hidden = false; $('nv-nuevo-btn').hidden = true;
+      $('nv-nombre').value = s.nombre; $('nv-tel').value = telConGuiones(s.telefono);
+      mostrar('nuevo');
+      msg('nv-existe', '');
+      msg('nv-msg', 'La solicitud ' + s.codigo + ' no trae documento: escríbelo para crear el cliente.', 'aviso');
+    }
 
     // ---------- Arranque ----------
     if (!initData) { fuera('Abre esta app desde el bot de Telegram.'); return; }
