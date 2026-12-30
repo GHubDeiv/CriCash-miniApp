@@ -138,6 +138,7 @@
     <h1>Cobros de hoy</h1>
     <p class="pista" id="cob-resumen"></p>
     <ul class="lista" id="cob-lista"></ul>
+    <div id="cob-promesas"></div>
   </section>
 
   <!-- Elegir préstamo para registrar pago -->
@@ -233,9 +234,24 @@
     <div id="pf-prestamos"></div>
   </section>
 
-  <!-- Agregar garantía a un préstamo ya creado -->
+  <!-- Editar datos del cliente -->
+  <section class="pantalla" id="p-edcli" hidden>
+    <h1>Editar datos</h1>
+    <p class="pista" id="ec-titulo"></p>
+    <label for="ec-tel">Teléfono</label>
+    <input id="ec-tel" inputmode="tel" autocomplete="off" data-mascara="tel" placeholder="000-000-0000">
+    <label for="ec-dir">Dirección</label>
+    <input id="ec-dir" autocomplete="off">
+    <label for="ec-apodo">Apodo</label>
+    <input id="ec-apodo" autocomplete="off">
+    <div id="ec-mas"></div>
+    <div class="msg error" id="ec-msg" hidden></div>
+    <button id="ec-guardar">Guardar</button>
+  </section>
+
+  <!-- Agregar o editar una garantía de un préstamo ya creado -->
   <section class="pantalla" id="p-gar" hidden>
-    <h1>Agregar garantía</h1>
+    <h1 id="ga-h1">Agregar garantía</h1>
     <p class="pista" id="ga-titulo"></p>
     <div id="ga-form"></div>
     <div class="msg error" id="ga-msg" hidden></div>
@@ -258,14 +274,20 @@
         <label><input type="radio" name="tipodoc" value="pasaporte">Pasaporte</label>
       </div>
       <label for="nv-doc">Número</label>
-      <input id="nv-doc" autocomplete="off">
+      <input id="nv-doc" autocomplete="off" data-mascara="cedula" data-tipo-radio="tipodoc" placeholder="000-0000000-0">
       <div class="msg aviso" id="nv-existe" hidden></div>
       <label for="nv-nombre">Nombre completo</label>
       <input id="nv-nombre" autocomplete="off">
+      <label for="nv-apodo">Apodo (opcional)</label>
+      <input id="nv-apodo" autocomplete="off">
       <label for="nv-tel">Teléfono (opcional)</label>
-      <input id="nv-tel" inputmode="tel" autocomplete="off">
+      <input id="nv-tel" inputmode="tel" autocomplete="off" data-mascara="tel" placeholder="000-000-0000">
       <label for="nv-dir">Dirección (opcional)</label>
       <input id="nv-dir" autocomplete="off">
+      <details>
+        <summary>Más datos (opcional)</summary>
+        <div id="nv-mas"></div>
+      </details>
       <div class="msg error" id="nv-msg" hidden></div>
       <button id="nv-seguir">Seguir</button>
     </div>
@@ -330,6 +352,9 @@
       <label for="cd-exced">Pago de más, por defecto</label>
       <select id="cd-exced"><option value="acortar">Acortar el plazo</option><option value="bajar">Bajar la cuota</option></select>
     </details>
+    <label class="check" style="margin-top:14px"><input type="checkbox" id="cd-pagare">El cliente firmó pagaré notarial para este préstamo (opcional)</label>
+    <label for="cd-nota">Notas del préstamo (opcional)</label>
+    <textarea id="cd-nota" placeholder="Cualquier cosa que quieras recordar de este préstamo"></textarea>
     <details id="cd-gar">
       <summary>Garante, codeudor y garantía (opcional)</summary>
       <ul class="lista" id="cd-gar-lista"></ul>
@@ -365,7 +390,7 @@
 
     var S = { sesion: '', creandoPin: false, ocupado: false, config: null, hoy: '', esAdmin: false, nombre: '',
               cartera: null, cobros: null, clientes: [], pila: [], prestamo: null, pagoPendiente: null,
-              cliente: null, clienteNuevo: null, condiciones: null, garantias: [], perfil: null, garPrestamo: '', vencDias: 0, ultimoToque: Date.now(), trasPin: null };
+              cliente: null, clienteNuevo: null, condiciones: null, garantias: [], perfil: null, garPrestamo: '', garEditar: null, vencDias: 0, ultimoToque: Date.now(), trasPin: null };
 
     // ---------- Utilidades ----------
     function $(id) { return document.getElementById(id); }
@@ -378,6 +403,35 @@
     function msg(id, texto, clase) { var el = $(id); if (!texto) { el.hidden = true; return; } el.textContent = texto; el.className = 'msg ' + (clase || 'error'); el.hidden = false; }
     function radio(nombre) { var el = document.querySelector('input[name="' + nombre + '"]:checked'); return el ? el.value : ''; }
     function ponerRadio(nombre, valor) { var el = document.querySelector('input[name="' + nombre + '"][value="' + valor + '"]'); if (el) el.checked = true; }
+    // Bloque B: cédula 000-0000000-0 y teléfono 000-000-0000. En la hoja se guardan sin guiones.
+    function cedulaConGuiones(v) {
+      var d = String(v || '').replace(/[^0-9]/g, '').slice(0, 11);
+      return d.length > 10 ? d.slice(0, 3) + '-' + d.slice(3, 10) + '-' + d.slice(10) : d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d;
+    }
+    function telConGuiones(v) {
+      var d = String(v || '').replace(/[^0-9]/g, '');
+      if (d.length > 10) return d; // del extranjero: como se escribió
+      return d.length > 6 ? d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6) : d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d;
+    }
+    function telFormato(t) { return String(t || '').length === 10 ? telConGuiones(t) : String(t || ''); }
+    document.addEventListener('input', function (e) {
+      var el = e.target, m = el && el.getAttribute && el.getAttribute('data-mascara');
+      if (!m) return;
+      if (m === 'cedula') {
+        var rad = el.getAttribute('data-tipo-radio'), sel = el.getAttribute('data-tipo-select');
+        if (rad && radio(rad) !== 'cedula') return;
+        if (sel && $(sel) && $(sel).value !== 'cedula') return;
+        if (/[a-z]/i.test(el.value)) return;
+        el.value = cedulaConGuiones(el.value);
+      } else if (m === 'tel') el.value = telConGuiones(el.value);
+    });
+    var ESTADO_CIVIL_TXT = { soltero: 'Soltero(a)', casado: 'Casado(a)', union_libre: 'Unión libre', divorciado: 'Divorciado(a)', viudo: 'Viudo(a)' };
+    function camposMas(pre) {
+      return '<label for="' + pre + '-ecivil">Estado civil</label><select id="' + pre + '-ecivil"><option value="">Sin indicar</option>' +
+        Object.keys(ESTADO_CIVIL_TXT).map(function (k) { return '<option value="' + k + '">' + ESTADO_CIVIL_TXT[k] + '</option>'; }).join('') + '</select>' +
+        '<div class="fila"><div><label for="' + pre + '-nac">Nacionalidad</label><input id="' + pre + '-nac" autocomplete="off"></div>' +
+        '<div><label for="' + pre + '-ocup">Ocupación</label><input id="' + pre + '-ocup" autocomplete="off"></div></div>';
+    }
     var ETIQ = { vencido: 'Vencido', en_gracia: 'En gracia', al_dia: 'Al día', saldado: 'Saldado', anulado: 'Anulado' };
     var METODO = { capital_igual: 'capital igual', vencimiento: 'al vencimiento', irregular: 'irregular' };
     var FREC_DIAS = { semanal: 7, quincenal: 15, mensual: 30 };
@@ -574,10 +628,19 @@
       $('cob-resumen').textContent = cb.cobros.length ? 'Primero los más atrasados. Toca uno para registrar el pago.' : 'No hay cobros para hoy.';
       $('cob-lista').innerHTML = cb.cobros.map(function (x) {
         if (x.error) return '<li><div class="arriba"><span>' + esc(x.nombre || x.cliente) + '</span></div><div class="abajo"><span>Error: ' + esc(x.error) + '</span></div></li>';
-        var tel = x.telefono ? ' · <a href="tel:' + esc(x.telefono) + '" onclick="event.stopPropagation()">' + esc(x.telefono) + '</a>' : '';
+        var tel = x.telefono ? ' · <a href="tel:' + esc(x.telefono) + '" onclick="event.stopPropagation()">' + esc(telFormato(x.telefono)) + '</a>' : '';
         return itemPrestamo(x, rd(x.aCobrar.total), etiqueta(x.estado, x.diasAtraso, x.venceHoy) + tel);
       }).join('');
+      var pr = cb.promesas || [];
+      $('cob-promesas').innerHTML = pr.length ? '<h2>Promesas de pago</h2><ul class="lista">' + pr.map(function (p) {
+        var cuando = p.diasPasada ? '<span class="etq vencido">Prometió el ' + fecha(p.fecha) + ' · hace ' + p.diasPasada + (p.diasPasada === 1 ? ' día' : ' días') + '</span>' : '<span class="etq hoy">Prometió para hoy</span>';
+        var tel = p.telefono ? ' · <a href="tel:' + esc(p.telefono) + '" onclick="event.stopPropagation()">' + esc(telFormato(p.telefono)) + '</a>' : '';
+        return '<li data-codigo="' + esc(p.prestamo) + '"><div class="arriba"><span>' + esc(p.nombre) + '</span><span>' + rd(p.monto) + '</span></div>' +
+          '<div class="abajo"><span>' + cuando + tel + (p.nota ? ' · ' + esc(p.nota) : '') + '</span><span>' + esc(p.prestamo) + '</span></div></li>';
+      }).join('') + '</ul><p class="pista">Se cierran en el perfil del cliente: cumplida, incumplida o anulada.</p>' : '';
+      if (!cb.cobros.length && pr.length) $('cob-resumen').textContent = 'No hay cuotas para hoy, pero hay promesas de pago.';
     }
+    $('cob-promesas').onclick = function (e) { var li = e.target.closest('li[data-codigo]'); if (li) abrirPago(li.getAttribute('data-codigo')); };
     $('cob-lista').onclick = function (e) { var li = e.target.closest('li[data-codigo]'); if (li) abrirPago(li.getAttribute('data-codigo')); };
 
     // ---------- Elegir préstamo ----------
@@ -820,7 +883,7 @@
     function filtrarClientes(q) {
       q = normal(q); var qd = q.replace(/[^0-9a-z]/g, '');
       return S.clientes.filter(function (c) {
-        return !q || normal(c.nombre).indexOf(q) !== -1 || (qd && (normal(c.documento).indexOf(qd) !== -1 || (c.telefono && c.telefono.indexOf(qd) !== -1)));
+        return !q || normal(c.nombre).indexOf(q) !== -1 || (c.apodo && normal(c.apodo).indexOf(q) !== -1) || (qd && (normal(c.documento).indexOf(qd) !== -1 || (c.telefono && c.telefono.indexOf(qd) !== -1)));
       });
     }
     function pintarListaClientes() {
@@ -829,8 +892,8 @@
       $('cl-resumen').textContent = S.clientes.length + (S.clientes.length === 1 ? ' cliente' : ' clientes') + ' · capital pendiente ' + rd(total) + '. Toca uno para ver su perfil.';
       $('cl-lista').innerHTML = lista.length ? lista.slice(0, 200).map(function (c) {
         var r = resumenDe(c.codigo);
-        return '<li data-cl="' + esc(c.codigo) + '"><div class="arriba"><span>' + esc(c.nombre) + ' ' + claseEtq(r.clase) + '</span><span>' + rd(r.capital) + '</span></div>' +
-          '<div class="abajo"><span>' + esc((c.tipoDoc === 'pasaporte' ? 'Pasaporte ' : '') + docFormato(c)) + (c.telefono ? ' · ' + esc(c.telefono) : '') + '</span><span>' +
+        return '<li data-cl="' + esc(c.codigo) + '"><div class="arriba"><span>' + esc(c.nombre) + (c.apodo ? ' (' + esc(c.apodo) + ')' : '') + ' ' + claseEtq(r.clase) + '</span><span>' + rd(r.capital) + '</span></div>' +
+          '<div class="abajo"><span>' + esc((c.tipoDoc === 'pasaporte' ? 'Pasaporte ' : '') + docFormato(c)) + (c.telefono ? ' · ' + esc(telFormato(c.telefono)) : '') + '</span><span>' +
           r.activos + (r.activos === 1 ? ' préstamo activo' : ' préstamos activos') + '</span></div></li>';
       }).join('') : '<p class="pista">No hay clientes que coincidan.</p>';
     }
@@ -841,13 +904,20 @@
     // ---------- Paso 5: garantías (formulario que usan Nuevo préstamo y Agregar garantía) ----------
     var BIEN_TXT = { vehiculo: 'Vehículo', motocicleta: 'Motocicleta', inmueble: 'Inmueble', electrodomestico: 'Electrodoméstico', joya: 'Joya', otro: 'Otro' };
     var TIPO_GAR_TXT = { garante: 'Garante', codeudor: 'Codeudor solidario', prendaria: 'Garantía prendaria' };
+    var PARENTESCO_TXT = { conyuge: 'Cónyuge o pareja', padre_madre: 'Padre o madre', hijo_hija: 'Hijo o hija', hermano_hermana: 'Hermano o hermana',
+      familiar: 'Otro familiar', amigo: 'Amigo(a)', socio: 'Socio(a)', companero: 'Compañero(a) de trabajo', otro: 'Otro' };
+    function parentescoTexto(p) { p = String(p || ''); if (!p) return ''; if (p.indexOf('otro:') === 0) return p.slice(5).trim(); return PARENTESCO_TXT[p] || p; }
     function formGarantia(cont, pre) {
       $(cont).innerHTML =
         '<label for="' + pre + '-tipo">Qué vas a agregar</label><select id="' + pre + '-tipo"><option value="garante">Garante</option><option value="codeudor">Codeudor solidario</option><option value="prendaria">Garantía prendaria (un bien)</option></select>' +
         '<div id="' + pre + '-persona"><label for="' + pre + '-nombre">Nombre completo</label><input id="' + pre + '-nombre" autocomplete="off">' +
+        '<label for="' + pre + '-apodo">Apodo (opcional)</label><input id="' + pre + '-apodo" autocomplete="off">' +
+        '<label for="' + pre + '-par">Parentesco con el cliente (opcional)</label><select id="' + pre + '-par"><option value="">Sin indicar</option>' +
+        Object.keys(PARENTESCO_TXT).map(function (k) { return '<option value="' + k + '">' + PARENTESCO_TXT[k] + '</option>'; }).join('') + '</select>' +
+        '<div id="' + pre + '-par-otro-caja" hidden><label for="' + pre + '-par-otro">¿Cuál?</label><input id="' + pre + '-par-otro" autocomplete="off"></div>' +
         '<div class="fila"><div style="flex:0 0 38%"><label for="' + pre + '-tdoc">Documento</label><select id="' + pre + '-tdoc"><option value="cedula">Cédula</option><option value="pasaporte">Pasaporte</option></select></div>' +
-        '<div><label for="' + pre + '-doc">Número</label><input id="' + pre + '-doc" autocomplete="off"></div></div>' +
-        '<label for="' + pre + '-tel">Teléfono (opcional)</label><input id="' + pre + '-tel" inputmode="tel" autocomplete="off">' +
+        '<div><label for="' + pre + '-doc">Número</label><input id="' + pre + '-doc" autocomplete="off" data-mascara="cedula" data-tipo-select="' + pre + '-tdoc" placeholder="000-0000000-0"></div></div>' +
+        '<label for="' + pre + '-tel">Teléfono (opcional)</label><input id="' + pre + '-tel" inputmode="tel" autocomplete="off" data-mascara="tel" placeholder="000-000-0000">' +
         '<label for="' + pre + '-dir">Dirección (opcional)</label><input id="' + pre + '-dir" autocomplete="off"></div>' +
         '<div id="' + pre + '-bien" hidden><label for="' + pre + '-btipo">Tipo de bien</label><select id="' + pre + '-btipo">' +
         Object.keys(BIEN_TXT).map(function (k) { return '<option value="' + k + '">' + BIEN_TXT[k] + '</option>'; }).join('') + '</select>' +
@@ -862,15 +932,33 @@
         $(pre + '-persona').hidden = t === 'prendaria';
         $(pre + '-bien').hidden = t !== 'prendaria';
         $(pre + '-veh').hidden = !(b === 'vehiculo' || b === 'motocicleta');
+        $(pre + '-par-otro-caja').hidden = $(pre + '-par').value !== 'otro';
       }
-      $(pre + '-tipo').onchange = ajustar; $(pre + '-btipo').onchange = ajustar;
+      $(pre + '-tipo').onchange = ajustar; $(pre + '-btipo').onchange = ajustar; $(pre + '-par').onchange = ajustar;
       ajustar();
+    }
+    /** Bloque B: llena el formulario con una garantía guardada, para editarla. */
+    function llenarGarantia(pre, g) {
+      var put = function (s, v) { $(pre + '-' + s).value = v === null || v === undefined ? '' : v; };
+      put('tipo', g.tipo); $(pre + '-tipo').disabled = true;
+      if (g.tipo !== 'prendaria') {
+        put('nombre', g.nombre); put('apodo', g.apodo); put('tdoc', g.tipoDoc || 'cedula');
+        put('doc', g.tipoDoc === 'pasaporte' ? g.documento : cedulaConGuiones(g.documento)); put('tel', telFormato(g.telefono)); put('dir', g.direccion);
+        var par = String(g.parentesco || '');
+        if (par.indexOf('otro:') === 0) { put('par', 'otro'); put('par-otro', par.slice(5).trim()); } else put('par', par);
+      } else {
+        put('btipo', g.bienTipo); put('desc', g.descripcion); put('valor', g.valor); put('prop', g.propietario);
+        put('placa', g.placa); put('chasis', g.chasis); put('mat', g.matricula);
+      }
+      $(pre + '-tipo').onchange();
     }
     function leerGarantia(pre) {
       var t = $(pre + '-tipo').value, v = function (s) { return $(pre + '-' + s).value.trim(); };
       if (t !== 'prendaria') {
-        var g = { tipo: t, nombre: v('nombre').replace(/\s+/g, ' '), tipoDoc: $(pre + '-tdoc').value, documento: v('doc'), telefono: v('tel').replace(/[^0-9]/g, ''), direccion: v('dir') };
+        var g = { tipo: t, nombre: v('nombre').replace(/\s+/g, ' '), tipoDoc: $(pre + '-tdoc').value, documento: v('doc'), telefono: v('tel').replace(/[^0-9]/g, ''), direccion: v('dir'),
+          apodo: v('apodo'), parentesco: $(pre + '-par').value, parentescoOtro: v('par-otro') };
         if (g.nombre.length < 3) return 'Escribe el nombre del ' + (t === 'garante' ? 'garante.' : 'codeudor.');
+        if (g.parentesco === 'otro' && g.parentescoOtro.length < 2) return 'Escribe cuál es el parentesco.';
         if (g.tipoDoc === 'cedula') { g.documento = g.documento.replace(/[\s-]/g, ''); if (!/^[0-9]{11}$/.test(g.documento)) return 'La cédula debe tener 11 dígitos.'; }
         else { g.documento = g.documento.toUpperCase().replace(/\s/g, ''); if (!/^[A-Z0-9]{5,20}$/.test(g.documento)) return 'El pasaporte debe tener de 5 a 20 letras o números.'; }
         if (g.telefono && (g.telefono.length < 7 || g.telefono.length > 15)) return 'Revisa el teléfono.';
@@ -884,8 +972,10 @@
     }
     function textoGarantia(g) {
       if (g.tipo !== 'prendaria') {
-        return '<b>' + TIPO_GAR_TXT[g.tipo] + ':</b> ' + esc(g.nombre) + '<div class="pista">' + esc((g.tipoDoc === 'pasaporte' ? 'Pasaporte ' : 'Cédula ') + docFormato(g)) +
-          (g.telefono ? ' · ' + esc(g.telefono) : '') + (g.direccion ? ' · ' + esc(g.direccion) : '') + '</div>';
+        var par = g.parentesco === 'otro' ? g.parentescoOtro : parentescoTexto(g.parentesco);
+        return '<b>' + TIPO_GAR_TXT[g.tipo] + ':</b> ' + esc(g.nombre) + (g.apodo ? ' (' + esc(g.apodo) + ')' : '') + (par ? ' · ' + esc(par) : '') +
+          '<div class="pista">' + esc((g.tipoDoc === 'pasaporte' ? 'Pasaporte ' : 'Cédula ') + docFormato(g)) +
+          (g.telefono ? ' · ' + esc(telFormato(g.telefono)) : '') + (g.direccion ? ' · ' + esc(g.direccion) : '') + '</div>';
       }
       var extra = [];
       if (g.valor !== '' && g.valor !== null && g.valor !== undefined) extra.push('valor ' + rd(g.valor));
@@ -933,13 +1023,43 @@
     function pintarPerfil() {
       var pf = S.perfil, c = pf.cliente;
       $('pf-nombre').innerHTML = esc(c.nombre) + ' ' + claseEtq(pf.clase);
+      var extra = [c.apodo ? 'Apodo: ' + c.apodo : '', ESTADO_CIVIL_TXT[c.estadoCivil] || '', c.nacionalidad, c.ocupacion].filter(Boolean);
       $('pf-datos').innerHTML = '<div class="caja"><p>' + esc((c.tipoDoc === 'pasaporte' ? 'Pasaporte ' : 'Cédula ') + docFormato(c)) + ' · ' + esc(c.codigo) + '</p>' +
-        (c.telefono ? '<p><a href="tel:' + esc(c.telefono) + '">' + esc(c.telefono) + '</a></p>' : '') + (c.direccion ? '<p>' + esc(c.direccion) + '</p>' : '') +
+        (c.telefono ? '<p><a href="tel:' + esc(c.telefono) + '">' + esc(telFormato(c.telefono)) + '</a></p>' : '') + (c.direccion ? '<p>' + esc(c.direccion) + '</p>' : '') +
+        (extra.length ? '<p>' + esc(extra.join(' · ')) + '</p>' : '') +
         '<p class="pista">Clase ' + esc(pf.clase) + (pf.clase === 'Nuevo' ? ': todavía no le vence ninguna cuota.' : ': su peor atraso en 12 meses fue de ' + pf.peorAtraso + (pf.peorAtraso === 1 ? ' día.' : ' días.')) + '</p>' +
-        '<p>' + pf.activos + (pf.activos === 1 ? ' préstamo activo' : ' préstamos activos') + ' · capital pendiente <b>' + rd(pf.capitalPendiente) + '</b></p></div>';
+        '<p>' + pf.activos + (pf.activos === 1 ? ' préstamo activo' : ' préstamos activos') + ' · capital pendiente <b>' + rd(pf.capitalPendiente) + '</b></p>' +
+        '<button class="sec chico" id="pf-editar">Editar datos</button></div>';
+      $('pf-editar').onclick = abrirEditarCliente;
       var avisos = pf.prestamos.filter(function (x) { return x.devolverGarantia; });
       $('pf-avisos').innerHTML = avisos.map(function (x) { return '<div class="msg aviso">El préstamo ' + esc(x.codigo) + ' está saldado: hay que devolverle la garantía.</div>'; }).join('');
-      $('pf-prestamos').innerHTML = pf.prestamos.length ? pf.prestamos.map(pintarPrestamoPerfil).join('') : '<p class="pista">Este cliente no tiene préstamos.</p>';
+      $('pf-prestamos').innerHTML = (pf.prestamos.length ? pf.prestamos.map(pintarPrestamoPerfil).join('') : '<p class="pista">Este cliente no tiene préstamos.</p>') + pintarNotas(pf);
+    }
+    function pintarNotas(pf) {
+      var ns = pf.notas || [];
+      var activos = pf.prestamos.filter(function (x) { return x.estado !== 'anulado'; });
+      return '<h2>Notas</h2><textarea id="nota-texto" placeholder="Cualquier cosa que quieras anotar de este cliente"></textarea>' +
+        (activos.length ? '<label for="nota-ptm">De qué préstamo</label><select id="nota-ptm"><option value="">Del cliente en general</option>' +
+          activos.map(function (x) { return '<option value="' + esc(x.codigo) + '">' + esc(x.codigo) + '</option>'; }).join('') + '</select>' : '') +
+        '<button class="sec chico" id="nota-btn" data-nota="1">Guardar nota</button>' +
+        (ns.length ? ns.map(function (n) { return '<div class="gar">' + esc(n.texto) + '<div class="pista">' + fecha(String(n.creadoEn).slice(0, 10)) + ' ' + esc(String(n.creadoEn).slice(11, 16)) +
+          (n.prestamo ? ' · préstamo ' + esc(n.prestamo) : '') + '</div></div>'; }).join('')
+          : '<p class="pista">Sin notas.</p>');
+    }
+    var PROMESA_TXT = { pendiente: 'Pendiente', cumplida: 'Cumplida', incumplida: 'Incumplida', anulada: 'Anulada' };
+    function pintarPromesas(x, activo) {
+      var ps = x.promesas || [];
+      var h = '<h2>Promesas de pago</h2>' + (ps.length ? ps.map(function (p) {
+        var b = p.estado === 'pendiente' ? '<div><button class="chico" data-promesa="' + esc(p.codigo) + '" data-estado="cumplida">Cumplida</button><button class="sec chico" data-promesa="' + esc(p.codigo) + '" data-estado="incumplida">Incumplida</button></div>' +
+          '<details><summary>Anular (si fue un error)</summary><textarea id="anu-pro-' + esc(p.codigo) + '" placeholder="Motivo (obligatorio)"></textarea><button class="peligro chico" data-promesa="' + esc(p.codigo) + '" data-estado="anulada">Anular</button></details>' : '';
+        return '<div class="gar"><b>' + fecha(p.fecha) + ' · ' + rd(p.monto) + '</b> <span class="etq">' + esc(PROMESA_TXT[p.estado] || p.estado) + '</span>' +
+          (p.nota ? '<div class="pista">' + esc(p.nota) + '</div>' : '') + (p.comentario ? '<div class="pista">' + esc(p.comentario) + '</div>' : '') + b + '</div>';
+      }).join('') : '<p class="pista">Sin promesas.</p>');
+      if (activo) h += '<details><summary>Agregar promesa de pago</summary><div class="fila"><div><label for="pro-f-' + esc(x.codigo) + '">Fecha prometida</label><input type="date" id="pro-f-' + esc(x.codigo) + '" min="' + esc(S.hoy) + '"></div>' +
+        '<div><label for="pro-m-' + esc(x.codigo) + '">Monto (RD$)</label><input inputmode="numeric" id="pro-m-' + esc(x.codigo) + '"></div></div>' +
+        '<label for="pro-n-' + esc(x.codigo) + '">Nota (opcional)</label><input id="pro-n-' + esc(x.codigo) + '" autocomplete="off">' +
+        '<button class="sec chico" data-agregar-promesa="' + esc(x.codigo) + '">Guardar promesa</button></details>';
+      return h;
     }
     function pintarPrestamoPerfil(x) {
       var k = x.condiciones || {}, activo = x.estado !== 'saldado' && x.estado !== 'anulado' && x.estado !== 'error';
@@ -954,6 +1074,7 @@
         if (x.proxima) h += '<p>Próxima cuota: ' + fecha(x.proxima.fecha) + ', ' + rd(x.proxima.total) + '</p>';
         h += '<button class="chico" data-pagar="' + esc(x.codigo) + '">Registrar pago</button>';
       }
+      if (x.estado !== 'anulado') h += '<p>Pagaré notarial: <b>' + (x.pagareNotarial ? 'Sí' : 'No') + '</b> <button class="sec chico" data-pagare="' + esc(x.codigo) + '" data-valor="' + (x.pagareNotarial ? '0' : '1') + '">' + (x.pagareNotarial ? 'Quitar' : 'Marcar que tiene') + '</button></p>';
       if (x.cuotas && x.cuotas.length) {
         h += '<details><summary>Cuotas (' + x.cuotas.length + ')</summary><table><tr><th>#</th><th>Fecha</th><th>Capital</th><th>Pagado</th><th>Estado</th></tr>' +
           x.cuotas.map(function (q) { return '<tr><td>' + q.n + '</td><td>' + fecha(q.fecha) + '</td><td>' + rd(q.capital) + '</td><td>' + rd(q.pagado) + '</td><td>' + esc(EST_CUOTA[q.estado] || q.estado) + '</td></tr>'; }).join('') + '</table></details>';
@@ -971,12 +1092,14 @@
         var b = '';
         if (g.estado === 'vigente') {
           if (g.tipo === 'prendaria' && (x.estado === 'saldado' || x.estado === 'anulado')) b += '<button class="chico" data-devolver="' + esc(g.codigo) + '">Marcar devuelta</button>';
+          b += '<button class="sec chico" data-editar-gar="' + esc(g.codigo) + '" data-ptm="' + esc(x.codigo) + '">Editar</button>';
           b += '<details><summary>Anular (si fue un error)</summary><textarea id="anu-gar-' + esc(g.codigo) + '" placeholder="Motivo (obligatorio)"></textarea>' +
             '<button class="peligro chico" data-anular-gar="' + esc(g.codigo) + '">Anular</button></details>';
         } else if (g.comentario) b += '<div class="pista">' + esc(g.comentario) + '</div>';
         return '<div class="gar">' + textoGarantia(g) + est + b + '</div>';
       }).join('') : '<p class="pista">Sin garantías.</p>');
       if (activo) h += '<button class="sec chico" data-agregar-gar="' + esc(x.codigo) + '">Agregar garantía</button>';
+      if (x.estado !== 'anulado') h += pintarPromesas(x, activo);
       return h + '</div>';
     }
     function accionPerfil(accion, datos, exito) {
@@ -997,23 +1120,80 @@
         return accionPerfil('anularGarantia', { codigo: cod, comentario: com }, function (d) { return 'Garantía ' + d.codigo + ' anulada. No se borra: queda en el historial.'; });
       }
       if (b.hasAttribute('data-agregar-gar')) {
-        S.garPrestamo = b.getAttribute('data-agregar-gar');
+        S.garPrestamo = b.getAttribute('data-agregar-gar'); S.garEditar = null;
+        $('ga-h1').textContent = 'Agregar garantía'; $('ga-guardar').textContent = 'Guardar';
         $('ga-titulo').textContent = S.perfil.cliente.nombre + ' · préstamo ' + S.garPrestamo;
         formGarantia('ga-form', 'ga'); msg('ga-msg', '');
         mostrar('gar');
       }
+      if (b.hasAttribute('data-editar-gar')) {
+        var codG = b.getAttribute('data-editar-gar'), ptm = b.getAttribute('data-ptm');
+        var px = S.perfil.prestamos.filter(function (y) { return y.codigo === ptm; })[0];
+        S.garEditar = px.garantias.filter(function (y) { return y.codigo === codG; })[0]; S.garPrestamo = ptm;
+        $('ga-h1').textContent = 'Editar ' + TIPO_GAR_TXT[S.garEditar.tipo].toLowerCase(); $('ga-guardar').textContent = 'Guardar cambios';
+        $('ga-titulo').textContent = S.perfil.cliente.nombre + ' · préstamo ' + ptm + ' · ' + codG;
+        formGarantia('ga-form', 'ga'); llenarGarantia('ga', S.garEditar); msg('ga-msg', '');
+        mostrar('gar');
+      }
+      if (b.hasAttribute('data-pagare')) {
+        var val = b.getAttribute('data-valor') === '1';
+        return accionPerfil('marcarPagare', { prestamo: b.getAttribute('data-pagare'), valor: val }, function (d) { return d.pagareNotarial ? 'Pagaré notarial marcado en ' + d.prestamo + '.' : 'Pagaré notarial quitado de ' + d.prestamo + '.'; });
+      }
+      if (b.hasAttribute('data-nota')) {
+        var tx = $('nota-texto').value.trim();
+        if (!tx) return alertaSimple('Escribe la nota.');
+        return accionPerfil('agregarNota', { cliente: S.perfil.cliente.codigo, texto: tx, prestamo: $('nota-ptm') ? $('nota-ptm').value : '' }, null);
+      }
+      if (b.hasAttribute('data-agregar-promesa')) {
+        var cp = b.getAttribute('data-agregar-promesa'), f = $('pro-f-' + cp).value, m = entero($('pro-m-' + cp).value);
+        if (!f) return alertaSimple('Escribe la fecha prometida.');
+        if (f < S.hoy) return alertaSimple('La fecha prometida no puede ser antes de hoy.');
+        if (!(m > 0)) return alertaSimple('Escribe el monto en pesos enteros.');
+        return accionPerfil('agregarPromesa', { prestamo: cp, fecha: f, monto: m, nota: $('pro-n-' + cp).value.trim() }, function (d) { return 'Promesa ' + d.codigo + ' guardada. Sale en Cobros de hoy el ' + fecha(f) + '.'; });
+      }
+      if (b.hasAttribute('data-promesa')) {
+        var codP = b.getAttribute('data-promesa'), est = b.getAttribute('data-estado'), comP = '';
+        if (est === 'anulada') { comP = $('anu-pro-' + codP).value.trim(); if (!comP) return alertaSimple('Escribe el motivo.'); }
+        return accionPerfil('cerrarPromesa', { codigo: codP, estado: est, comentario: comP }, function (d) { return 'Promesa ' + d.codigo + ': ' + PROMESA_TXT[d.estado].toLowerCase() + '.'; });
+      }
+    };
+    function abrirEditarCliente() {
+      var c = S.perfil.cliente;
+      $('ec-titulo').textContent = c.nombre + ' · ' + docFormato(c) + '. La cédula y el nombre no se cambian.';
+      $('ec-mas').innerHTML = camposMas('ec');
+      $('ec-tel').value = telFormato(c.telefono); $('ec-dir').value = c.direccion || ''; $('ec-apodo').value = c.apodo || '';
+      $('ec-ecivil').value = c.estadoCivil || ''; $('ec-nac').value = c.nacionalidad || ''; $('ec-ocup').value = c.ocupacion || '';
+      msg('ec-msg', '');
+      mostrar('edcli');
+    }
+    $('ec-guardar').onclick = function () {
+      var tel = $('ec-tel').value.replace(/[^0-9]/g, '');
+      if (tel && (tel.length < 7 || tel.length > 15)) return msg('ec-msg', 'Revisa el teléfono.');
+      var d = { codigo: S.perfil.cliente.codigo, telefono: tel, direccion: $('ec-dir').value.trim(), apodo: $('ec-apodo').value.trim(),
+        estadoCivil: $('ec-ecivil').value, nacionalidad: $('ec-nac').value.trim(), ocupacion: $('ec-ocup').value.trim() };
+      llamarConSesion([{ accion: 'editarCliente', datos: d }, { accion: 'perfil', datos: { cliente: d.codigo } }, { accion: 'clientes', datos: {} }]).then(function (res) {
+        var r = res[0], falla = !r.ok ? r : (r.datos && r.datos.ok === false ? r.datos : null);
+        if (falla) return msg('ec-msg', errorDe(falla));
+        if (res[1].ok) S.perfil = res[1].datos;
+        if (res[2].ok) S.clientes = res[2].datos.clientes;
+        pintarPerfil();
+        volver();
+        alertaSimple(r.datos.cambios ? 'Datos guardados.' : 'No había cambios.');
+      }, fallaRed('ec-msg'));
     };
     $('ga-guardar').onclick = function () {
       var g = leerGarantia('ga');
       if (typeof g === 'string') return msg('ga-msg', g);
       msg('ga-msg', '');
-      llamarConSesion([{ accion: 'agregarGarantia', datos: { prestamo: S.garPrestamo, garantia: g } }, { accion: 'perfil', datos: { cliente: S.perfil.cliente.codigo } }]).then(function (res) {
+      var editando = S.garEditar;
+      var acc = editando ? { accion: 'editarGarantia', datos: { codigo: editando.codigo, garantia: g } } : { accion: 'agregarGarantia', datos: { prestamo: S.garPrestamo, garantia: g } };
+      llamarConSesion([acc, { accion: 'perfil', datos: { cliente: S.perfil.cliente.codigo } }]).then(function (res) {
         var r = res[0], falla = !r.ok ? r : (r.datos && r.datos.ok === false ? r.datos : null);
         if (falla) return msg('ga-msg', errorDe(falla));
         if (res[1].ok) S.perfil = res[1].datos;
         pintarPerfil();
         volver();
-        alertaSimple('Garantía ' + r.datos.codigo + ' agregada.');
+        alertaSimple(editando ? (r.datos.cambios ? 'Cambios guardados en ' + r.datos.codigo + '.' : 'No había cambios.') : 'Garantía ' + r.datos.codigo + ' agregada.');
       }, fallaRed('ga-msg'));
     };
     $('pf-nuevo').onclick = function () {
@@ -1027,7 +1207,9 @@
       S.cliente = null; S.clienteNuevo = null; S.garantias = [];
       formGarantia('cd-gar-form', 'cg'); pintarGarantiasNuevas(); msg('cd-gar-msg', ''); $('cd-gar').open = false;
       $('nv-buscar').value = ''; $('nv-form').hidden = true; $('nv-nuevo-btn').hidden = false;
-      ['nv-doc', 'nv-nombre', 'nv-tel', 'nv-dir'].forEach(function (id) { $(id).value = ''; });
+      $('nv-mas').innerHTML = camposMas('nv');
+      ['nv-doc', 'nv-nombre', 'nv-tel', 'nv-dir', 'nv-apodo'].forEach(function (id) { $(id).value = ''; });
+      $('cd-pagare').checked = false; $('cd-nota').value = '';
       ponerRadio('tipodoc', 'cedula');
       msg('nv-msg', ''); msg('nv-existe', '');
       pintarClientes();
@@ -1038,11 +1220,11 @@
     function pintarClientes() {
       var q = normal($('nv-buscar').value), qd = q.replace(/[^0-9a-z]/g, '');
       var lista = q ? S.clientes.filter(function (c) {
-        return normal(c.nombre).indexOf(q) !== -1 || (qd && (normal(c.documento).indexOf(qd) !== -1 || (c.telefono && c.telefono.indexOf(qd) !== -1)));
+        return normal(c.nombre).indexOf(q) !== -1 || (c.apodo && normal(c.apodo).indexOf(q) !== -1) || (qd && (normal(c.documento).indexOf(qd) !== -1 || (c.telefono && c.telefono.indexOf(qd) !== -1)));
       }) : [];
       $('nv-lista').innerHTML = !q ? '<p class="pista">' + S.clientes.length + ' clientes registrados.</p>' : lista.length ? lista.slice(0, 30).map(function (c) {
-        return '<li data-cl="' + esc(c.codigo) + '"><div class="arriba"><span>' + esc(c.nombre) + '</span></div><div class="abajo"><span>' +
-          esc((c.tipoDoc === 'pasaporte' ? 'Pasaporte ' : '') + docFormato(c)) + (c.telefono ? ' · ' + esc(c.telefono) : '') + '</span><span>' + esc(c.codigo) + '</span></div></li>';
+        return '<li data-cl="' + esc(c.codigo) + '"><div class="arriba"><span>' + esc(c.nombre) + (c.apodo ? ' (' + esc(c.apodo) + ')' : '') + '</span></div><div class="abajo"><span>' +
+          esc((c.tipoDoc === 'pasaporte' ? 'Pasaporte ' : '') + docFormato(c)) + (c.telefono ? ' · ' + esc(telFormato(c.telefono)) : '') + '</span><span>' + esc(c.codigo) + '</span></div></li>';
       }).join('') : '<p class="pista">No hay clientes que coincidan.</p>';
     }
     $('nv-buscar').oninput = pintarClientes;
@@ -1084,7 +1266,8 @@
       if (tel && (tel.length < 7 || tel.length > 15)) return msg('nv-msg', 'Revisa el teléfono.');
       msg('nv-msg', '');
       S.cliente = null;
-      S.clienteNuevo = { tipoDoc: d.tipo, documento: d.numero, nombre: nombre, telefono: tel, direccion: $('nv-dir').value.trim() };
+      S.clienteNuevo = { tipoDoc: d.tipo, documento: d.numero, nombre: nombre, telefono: tel, direccion: $('nv-dir').value.trim(), apodo: $('nv-apodo').value.trim(),
+        estadoCivil: $('nv-ecivil').value, nacionalidad: $('nv-nac').value.trim(), ocupacion: $('nv-ocup').value.trim() };
       pintarClienteCond();
       mostrar('cond');
     };
@@ -1201,6 +1384,7 @@
       if (p.capital !== p.monto) r += '<br>Capital con gastos financiados: ' + rd(p.capital);
       if (p.gastos && p.gastos.monto && p.gastos.modo === 'aparte') r += '<br>Gastos aparte: ' + rd(p.gastos.monto);
       $('pl-resumen').innerHTML = r;
+      if ($('cd-pagare').checked) $('pl-resumen').innerHTML += '<br>Con pagaré notarial.';
       $('pl-garantias').innerHTML = S.garantias.length ? '<div class="caja">' + S.garantias.map(function (g) { return '<div class="gar">' + textoGarantia(g) + '</div>'; }).join('') + '</div>' : '';
       $('pl-tabla').innerHTML = '<tr><th>#</th><th>Fecha</th><th>Capital</th><th>Interés</th><th>Cuota</th></tr>' +
         plan.cuotas.map(function (q) { return '<tr><td>' + q.n + '</td><td>' + fecha(q.fecha) + '</td><td>' + rd(q.capital) + '</td><td>' + rd(q.interes) + '</td><td>' + rd(q.total) + '</td></tr>'; }).join('') +
@@ -1212,6 +1396,8 @@
       var d = Object.assign({}, S.condiciones);
       if (S.cliente) d.cliente = S.cliente.codigo; else d.clienteNuevo = S.clienteNuevo;
       if (S.garantias.length) d.garantias = S.garantias;
+      if ($('cd-pagare').checked) d.pagareNotarial = true;
+      if ($('cd-nota').value.trim()) d.nota = $('cd-nota').value.trim();
       llamarConSesion(conRefresco([{ accion: 'crearPrestamo', datos: d }])).then(function (res) {
         var r = res[0];
         if (!r.ok) return msg('pl-msg', errorDe(r));
