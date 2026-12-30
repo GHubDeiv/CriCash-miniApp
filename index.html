@@ -2,79 +2,928 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Prueba de conexión</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>CriCash</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 0; padding: 16px;
-           background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #111); }
-    h1 { font-size: 18px; margin: 0 0 12px; }
-    button { display: block; width: 100%; padding: 12px; margin: 8px 0; border: 0; border-radius: 8px; font-size: 16px;
-             background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); }
-    button.secundario { background: transparent; color: var(--tg-theme-link-color, #2481cc);
-                        border: 1px solid var(--tg-theme-link-color, #2481cc); }
-    pre { white-space: pre-wrap; word-break: break-word; background: var(--tg-theme-secondary-bg-color, #f2f2f2);
-          padding: 12px; border-radius: 8px; font-size: 14px; }
+    :root {
+      --bg: var(--tg-theme-bg-color, #ffffff);
+      --tx: var(--tg-theme-text-color, #111111);
+      --hint: var(--tg-theme-hint-color, #777777);
+      --link: var(--tg-theme-link-color, #2481cc);
+      --btn: var(--tg-theme-button-color, #2481cc);
+      --btn-tx: var(--tg-theme-button-text-color, #ffffff);
+      --bg2: var(--tg-theme-secondary-bg-color, #f2f2f5);
+      --rojo: var(--tg-theme-destructive-text-color, #d93025);
+      --verde: #1e8e3e;
+      --ambar: #b06000;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 12px 14px 32px; background: var(--bg); color: var(--tx); font-size: 16px; }
+    h1 { font-size: 20px; margin: 4px 0 12px; }
+    h2 { font-size: 17px; margin: 18px 0 8px; }
+    p { margin: 6px 0; }
+    .pista { color: var(--hint); font-size: 14px; }
+    .pantalla[hidden] { display: none; }
+    button { display: block; width: 100%; padding: 13px; margin: 8px 0; border: 0; border-radius: 10px; font-size: 16px; font-weight: 600;
+             background: var(--btn); color: var(--btn-tx); cursor: pointer; }
+    button.sec { background: transparent; color: var(--link); border: 1px solid var(--link); font-weight: 500; }
+    button.peligro { background: transparent; color: var(--rojo); border: 1px solid var(--rojo); font-weight: 500; }
+    button:disabled { opacity: .5; }
+    button.chico { display: inline-block; width: auto; padding: 7px 12px; margin: 4px 4px 4px 0; font-size: 14px; }
+    a { color: var(--link); }
+    label { display: block; font-size: 14px; color: var(--hint); margin: 12px 0 4px; }
+    input, select, textarea { width: 100%; padding: 11px; font-size: 16px; border-radius: 8px; border: 1px solid var(--bg2);
+             background: var(--bg2); color: var(--tx); font-family: inherit; }
+    textarea { min-height: 70px; }
+    .fila { display: flex; gap: 10px; }
+    .fila > * { flex: 1; }
+    .opciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+    .opciones label { margin: 0; flex: 1; min-width: 120px; padding: 10px; border-radius: 8px; background: var(--bg2); color: var(--tx); font-size: 15px; }
+    .opciones input { width: auto; margin-right: 6px; }
+    .check { display: flex; gap: 8px; align-items: flex-start; color: var(--tx); font-size: 15px; }
+    .check input { width: auto; margin-top: 3px; }
+    .tarjetas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 12px; }
+    .tarjeta { background: var(--bg2); border-radius: 12px; padding: 12px; }
+    .tarjeta .num { font-size: 20px; font-weight: 700; margin-top: 4px; }
+    .tarjeta.ancha { grid-column: 1 / 3; }
+    .lista { list-style: none; padding: 0; margin: 0; }
+    .lista li { background: var(--bg2); border-radius: 12px; padding: 12px; margin: 8px 0; cursor: pointer; }
+    .lista li .arriba { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+    .lista li .abajo { display: flex; justify-content: space-between; gap: 8px; color: var(--hint); font-size: 14px; margin-top: 4px; }
+    .etq { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--bg); }
+    .etq.vencido { color: var(--rojo); }
+    .etq.en_gracia, .etq.hoy { color: var(--ambar); }
+    .etq.al_dia, .etq.saldado { color: var(--verde); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--bg2); }
+    th:first-child, td:first-child { text-align: left; }
+    .desglose td { font-size: 16px; padding: 8px 4px; }
+    .desglose tr.total td { font-weight: 700; border-top: 2px solid var(--tx); }
+    .msg { padding: 10px 12px; border-radius: 8px; margin: 10px 0; font-size: 15px; }
+    .msg.error { background: rgba(217,48,37,.12); color: var(--rojo); }
+    .msg.ok { background: rgba(30,142,62,.12); color: var(--verde); }
+    .msg.aviso { background: rgba(176,96,0,.12); color: var(--ambar); }
+    .msg[hidden] { display: none; }
+    .caja { background: var(--bg2); border-radius: 12px; padding: 12px; margin: 10px 0; }
+    #cargando { position: fixed; inset: 0; background: rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; z-index: 10; }
+    #cargando[hidden] { display: none; }
+    #cargando div { background: var(--bg); padding: 14px 20px; border-radius: 12px; font-weight: 600; }
+    details summary { color: var(--link); cursor: pointer; margin: 12px 0 4px; }
+    .pin-input { font-size: 28px; letter-spacing: 10px; text-align: center; }
   </style>
 </head>
 <body>
-  <div id="fuera" hidden>
-    <h1>Abre esta página desde el bot de Telegram.</h1>
-  </div>
-  <div id="dentro" hidden>
-    <h1>Prueba de conexión</h1>
-    <button id="probar">Probar conexión</button>
-    <button id="alterada" class="secundario">Probar con firma alterada</button>
-    <pre id="salida">Sin pruebas todavía.</pre>
-  </div>
+  <div id="cargando" hidden><div>Cargando…</div></div>
+
+  <!-- Fuera de Telegram o sin permiso -->
+  <section class="pantalla" id="p-fuera" hidden>
+    <h1>CriCash</h1>
+    <p id="fuera-texto">Abre esta app desde el bot de Telegram.</p>
+  </section>
+
+  <!-- PIN -->
+  <section class="pantalla" id="p-pin" hidden>
+    <h1 id="pin-titulo">Escribe tu PIN</h1>
+    <p class="pista" id="pin-pista">De 4 a 6 dígitos.</p>
+    <input id="pin1" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off">
+    <div id="pin2-caja" hidden>
+      <label for="pin2">Repite el PIN</label>
+      <input id="pin2" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off">
+    </div>
+    <div class="msg error" id="pin-msg" hidden></div>
+    <button id="pin-btn">Entrar</button>
+  </section>
+
+  <!-- Inicio -->
+  <section class="pantalla" id="p-inicio" hidden>
+    <h1 id="ini-hola">CriCash</h1>
+    <div class="tarjetas">
+      <div class="tarjeta ancha"><div class="pista">Cartera (capital pendiente)</div><div class="num" id="ini-cartera">—</div></div>
+      <div class="tarjeta"><div class="pista">Préstamos activos</div><div class="num" id="ini-activos">—</div></div>
+      <div class="tarjeta"><div class="pista">Para cobrar hoy</div><div class="num" id="ini-hoy">—</div><div class="pista" id="ini-hoy-n"></div></div>
+      <div class="tarjeta ancha"><div class="pista">Vencidos (pasada la gracia)</div><div class="num" id="ini-vencidos">—</div></div>
+    </div>
+    <button id="ini-cobros">Cobros de hoy</button>
+    <button id="ini-pago">Registrar pago</button>
+    <button id="ini-nuevo">Nuevo préstamo</button>
+    <button class="sec" id="ini-actualizar">Actualizar</button>
+    <p class="pista" id="ini-fecha"></p>
+    <details id="ini-admin" hidden>
+      <summary>Administrador: restablecer un PIN</summary>
+      <label for="adm-id">ID de Telegram del usuario</label>
+      <input id="adm-id" inputmode="numeric">
+      <div class="msg" id="adm-msg" hidden></div>
+      <button class="sec" id="adm-btn">Restablecer su PIN</button>
+    </details>
+  </section>
+
+  <!-- Cobros de hoy -->
+  <section class="pantalla" id="p-cobros" hidden>
+    <h1>Cobros de hoy</h1>
+    <p class="pista" id="cob-resumen"></p>
+    <ul class="lista" id="cob-lista"></ul>
+  </section>
+
+  <!-- Elegir préstamo para registrar pago -->
+  <section class="pantalla" id="p-elegir" hidden>
+    <h1>Registrar pago</h1>
+    <label for="eleg-buscar">Busca por nombre o código</label>
+    <input id="eleg-buscar" type="search" autocomplete="off">
+    <ul class="lista" id="eleg-lista"></ul>
+  </section>
+
+  <!-- Pago -->
+  <section class="pantalla" id="p-pago" hidden>
+    <h1 id="pago-nombre"></h1>
+    <p class="pista" id="pago-cond"></p>
+    <div class="caja" id="pago-estado"></div>
+    <div id="pago-form">
+      <h2>Pago</h2>
+      <label for="pago-fecha">Fecha del pago</label>
+      <input id="pago-fecha" type="date">
+      <label>Destino</label>
+      <div class="opciones">
+        <label><input type="radio" name="destino" value="cuota" checked>A las cuotas</label>
+        <label><input type="radio" name="destino" value="saldar">Saldar todo</label>
+      </div>
+      <label for="pago-monto">Monto (RD$, pesos enteros)</label>
+      <input id="pago-monto" inputmode="numeric" autocomplete="off">
+      <div id="pago-atajos"></div>
+      <details id="pago-mas">
+        <summary>Más opciones</summary>
+        <label>Si el pago trae dinero de más</label>
+        <div class="opciones">
+          <label><input type="radio" name="excedente" value="acortar">Acortar el plazo</label>
+          <label><input type="radio" name="excedente" value="bajar">Bajar la cuota</label>
+        </div>
+        <div id="pago-prorroga-caja">
+          <label class="check"><input type="checkbox" id="pago-prorroga">Solo interés: pasar el capital vencido al final (el pago debe cubrir exacto la mora y el interés)</label>
+        </div>
+      </details>
+      <div class="msg error" id="pago-msg" hidden></div>
+      <button id="pago-ver">Ver desglose</button>
+    </div>
+    <h2>Pagos registrados</h2>
+    <div id="pago-historial"></div>
+    <div id="pago-anular"></div>
+  </section>
+
+  <!-- Confirmar pago -->
+  <section class="pantalla" id="p-confirmar" hidden>
+    <h1>Confirma el pago</h1>
+    <p id="conf-titulo"></p>
+    <table class="desglose" id="conf-tabla"></table>
+    <div class="caja" id="conf-despues"></div>
+    <div class="msg aviso" id="conf-msg" hidden></div>
+    <button id="conf-btn">Confirmar pago</button>
+    <button class="sec" id="conf-corregir">Corregir</button>
+  </section>
+
+  <!-- Resultado -->
+  <section class="pantalla" id="p-hecho" hidden>
+    <h1 id="hecho-titulo"></h1>
+    <div id="hecho-cuerpo"></div>
+    <div id="hecho-extra"></div>
+    <button id="hecho-inicio">Volver al inicio</button>
+  </section>
+
+  <!-- Nuevo préstamo: cliente -->
+  <section class="pantalla" id="p-nuevo" hidden>
+    <h1>Nuevo préstamo</h1>
+    <p class="pista">Paso 1 de 2: el cliente</p>
+    <label for="nv-buscar">Busca por cédula, nombre o teléfono</label>
+    <input id="nv-buscar" type="search" autocomplete="off">
+    <ul class="lista" id="nv-lista"></ul>
+    <button class="sec" id="nv-nuevo-btn">Cliente nuevo</button>
+    <div id="nv-form" hidden>
+      <h2>Cliente nuevo</h2>
+      <label>Documento</label>
+      <div class="opciones">
+        <label><input type="radio" name="tipodoc" value="cedula" checked>Cédula</label>
+        <label><input type="radio" name="tipodoc" value="pasaporte">Pasaporte</label>
+      </div>
+      <label for="nv-doc">Número</label>
+      <input id="nv-doc" autocomplete="off">
+      <div class="msg aviso" id="nv-existe" hidden></div>
+      <label for="nv-nombre">Nombre completo</label>
+      <input id="nv-nombre" autocomplete="off">
+      <label for="nv-tel">Teléfono (opcional)</label>
+      <input id="nv-tel" inputmode="tel" autocomplete="off">
+      <label for="nv-dir">Dirección (opcional)</label>
+      <input id="nv-dir" autocomplete="off">
+      <div class="msg error" id="nv-msg" hidden></div>
+      <button id="nv-seguir">Seguir</button>
+    </div>
+  </section>
+
+  <!-- Nuevo préstamo: condiciones -->
+  <section class="pantalla" id="p-cond" hidden>
+    <h1>Nuevo préstamo</h1>
+    <p class="pista">Paso 2 de 2: las condiciones</p>
+    <div class="caja" id="cd-cliente"></div>
+    <label for="cd-monto">Monto (RD$)</label>
+    <input id="cd-monto" inputmode="numeric" autocomplete="off">
+    <div class="fila">
+      <div><label for="cd-tasa">Tasa mensual (%)</label><input id="cd-tasa" inputmode="decimal"></div>
+      <div><label for="cd-mora">Mora mensual (%)</label><input id="cd-mora" inputmode="decimal"></div>
+    </div>
+    <label for="cd-metodo">Método</label>
+    <select id="cd-metodo">
+      <option value="capital_igual">Capital igual (la cuota baja)</option>
+      <option value="vencimiento">Al vencimiento</option>
+      <option value="irregular">Irregular (fechas y montos a la medida)</option>
+      <option value="nivelada" disabled>Cuota nivelada (versión 2.0)</option>
+    </select>
+    <div id="cd-venc-caja" hidden>
+      <label>Interés</label>
+      <div class="opciones">
+        <label><input type="radio" name="intvenc" value="periodico" checked>Cada período</label>
+        <label><input type="radio" name="intvenc" value="final">Todo al final</label>
+      </div>
+    </div>
+    <div id="cd-regular">
+      <div class="fila">
+        <div><label for="cd-frec">Frecuencia</label>
+          <select id="cd-frec"><option value="semanal">Semanal</option><option value="quincenal">Quincenal</option><option value="mensual">Mensual</option></select></div>
+        <div><label for="cd-n">Número de cuotas</label><input id="cd-n" inputmode="numeric"></div>
+      </div>
+    </div>
+    <div class="fila">
+      <div><label for="cd-desem">Desembolso</label><input id="cd-desem" type="date"></div>
+      <div id="cd-primer-caja"><label for="cd-primer">Primer pago</label><input id="cd-primer" type="date"></div>
+    </div>
+    <div id="cd-irr-caja" hidden>
+      <h2>Cuotas del plan irregular</h2>
+      <div id="cd-irr"></div>
+      <button class="sec chico" id="cd-irr-mas">Agregar cuota</button>
+      <p class="pista" id="cd-irr-suma"></p>
+    </div>
+    <label for="cd-gracia">Días de gracia</label>
+    <input id="cd-gracia" inputmode="numeric">
+    <details>
+      <summary>Gastos, penalidad y pago de más</summary>
+      <div class="fila">
+        <div><label for="cd-gastos">Gastos de desembolso (RD$)</label><input id="cd-gastos" inputmode="numeric" value="0"></div>
+        <div><label for="cd-gmodo">Los gastos se</label>
+          <select id="cd-gmodo"><option value="aparte">pagan aparte</option><option value="descontado">descuentan</option><option value="financiado">financian</option></select></div>
+      </div>
+      <div class="fila">
+        <div><label for="cd-pentipo">Penalidad por saldar antes</label>
+          <select id="cd-pentipo"><option value="ninguna">Ninguna</option><option value="fija">Fija (RD$)</option><option value="porcentaje">% del capital pendiente</option></select></div>
+        <div><label for="cd-penval">Valor</label><input id="cd-penval" inputmode="decimal" value="0"></div>
+      </div>
+      <label for="cd-exced">Pago de más, por defecto</label>
+      <select id="cd-exced"><option value="acortar">Acortar el plazo</option><option value="bajar">Bajar la cuota</option></select>
+    </details>
+    <div class="msg error" id="cd-msg" hidden></div>
+    <button id="cd-ver">Ver plan</button>
+  </section>
+
+  <!-- Nuevo préstamo: plan -->
+  <section class="pantalla" id="p-plan" hidden>
+    <h1>Plan del préstamo</h1>
+    <p id="pl-resumen"></p>
+    <table id="pl-tabla"></table>
+    <div class="msg error" id="pl-msg" hidden></div>
+    <button id="pl-crear">Crear préstamo</button>
+    <button class="sec" id="pl-corregir">Corregir</button>
+  </section>
 
   <script>
-    // URL /exec de la implementación del Apps Script. No es secreta: la seguridad está en la firma.
-    var API_URL = 'https://script.google.com/macros/s/AKfycbzGTmzhBUopka19Jd8xScgzhzVgSQYbeUHWpH8OR7SXizwlSfHjrtG8CrLM5h6_XAIuDg/exec';
+  (function () {
+    'use strict';
+    // URL /exec del Apps Script. No es secreta: la seguridad está en la firma de Telegram y el PIN.
+    var API_URL = window.CRICASH_API_URL || 'https://script.google.com/macros/s/AKfycbzGTmzhBUopka19Jd8xScgzhzVgSQYbeUHWpH8OR7SXizwlSfHjrtG8CrLM5h6_XAIuDg/exec';
+    var INACTIVIDAD_MS = 5 * 60 * 1000;
 
     var tg = window.Telegram && window.Telegram.WebApp;
     var initData = tg ? tg.initData : '';
+    var usuarioTg = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || {};
 
-    if (!initData) {
-      document.getElementById('fuera').hidden = false;
-    } else {
-      tg.ready();
-      document.getElementById('dentro').hidden = false;
-      document.getElementById('probar').onclick = function () { probar(initData, 'Conexión normal'); };
-      document.getElementById('alterada').onclick = function () { probar(alterar(initData), 'Firma alterada (debe rechazarse)'); };
+    var S = { sesion: '', creandoPin: false, ocupado: false, config: null, hoy: '', esAdmin: false, nombre: '',
+              cartera: null, cobros: null, clientes: [], pila: [], prestamo: null, pagoPendiente: null,
+              cliente: null, clienteNuevo: null, condiciones: null, ultimoToque: Date.now(), trasPin: null };
+
+    // ---------- Utilidades ----------
+    function $(id) { return document.getElementById(id); }
+    function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function rd(n) { return 'RD$' + Math.round(Number(n) || 0).toLocaleString('en-US'); }
+    function fecha(f) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(f || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : String(f || ''); }
+    function sumarDias(f, n) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f); if (!m) return ''; var d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3] + n)); return d.toISOString().slice(0, 10); }
+    function entero(v) { var s = String(v || '').replace(/[,\s]/g, '').replace(/^RD\$/i, ''); return /^[0-9]+$/.test(s) ? Number(s) : NaN; }
+    function numero(v) { var s = String(v || '').replace(',', '.').trim(); return s === '' ? NaN : Number(s); }
+    function msg(id, texto, clase) { var el = $(id); if (!texto) { el.hidden = true; return; } el.textContent = texto; el.className = 'msg ' + (clase || 'error'); el.hidden = false; }
+    function radio(nombre) { var el = document.querySelector('input[name="' + nombre + '"]:checked'); return el ? el.value : ''; }
+    function ponerRadio(nombre, valor) { var el = document.querySelector('input[name="' + nombre + '"][value="' + valor + '"]'); if (el) el.checked = true; }
+    var ETIQ = { vencido: 'Vencido', en_gracia: 'En gracia', al_dia: 'Al día', saldado: 'Saldado', anulado: 'Anulado' };
+    var METODO = { capital_igual: 'capital igual', vencimiento: 'al vencimiento', irregular: 'irregular' };
+    var FREC_DIAS = { semanal: 7, quincenal: 15, mensual: 30 };
+    function etiqueta(estado, dias, venceHoy) {
+      if (venceHoy) return '<span class="etq hoy">Vence hoy</span>';
+      var t = ETIQ[estado] || estado;
+      if (dias > 0 && (estado === 'vencido' || estado === 'en_gracia')) t += ' · ' + dias + (dias === 1 ? ' día' : ' días');
+      return '<span class="etq ' + esc(estado) + '">' + esc(t) + '</span>';
     }
 
-    function alterar(datos) {
-      // Cambia un carácter del hash para simular datos manipulados.
-      return datos.replace(/hash=([0-9a-f])/, function (m, c) { return 'hash=' + (c === '0' ? '1' : '0'); });
+    // ---------- Pantallas y navegación ----------
+    var actual = '', actualAntesDeBloqueo = '';
+    function mostrar(id, sinPila) {
+      if (!sinPila && actual && actual !== id && actual !== 'pin') S.pila.push(actual);
+      document.querySelectorAll('.pantalla').forEach(function (p) { p.hidden = true; });
+      $('p-' + id).hidden = false;
+      actual = id;
+      window.scrollTo(0, 0);
+      if (tg && tg.BackButton) { if (S.pila.length && id !== 'pin' && id !== 'inicio') tg.BackButton.show(); else tg.BackButton.hide(); }
     }
+    function volver() {
+      if (S.ocupado) return;
+      var prev = S.pila.pop();
+      if (!prev) prev = 'inicio';
+      if (prev === 'inicio') S.pila = [];
+      if (prev === 'inicio') pintarInicio();
+      mostrar(prev || 'inicio', true);
+    }
+    function irInicio() { S.pila = []; pintarInicio(); mostrar('inicio', true); }
 
-    function probar(datos, etiqueta) {
-      var salida = document.getElementById('salida');
-      salida.textContent = etiqueta + ': esperando respuesta...';
-      var t0 = Date.now();
-      fetch(API_URL, {
+    // ---------- Llamadas al servidor ----------
+    function llamar(acciones) {
+      S.ocupado = true;
+      $('cargando').hidden = false;
+      document.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+      return fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ initData: datos })
-      })
-        .then(function (r) { return r.json(); })
+        body: JSON.stringify({ initData: initData, sesion: S.sesion, acciones: acciones })
+      }).then(function (r) { return r.json(); })
         .then(function (j) {
-          var lineas = [etiqueta, 'Tiempo total: ' + (Date.now() - t0) + ' ms'];
-          if (j.ok) {
-            lineas.push('Resultado: conexión correcta');
-            lineas.push('Usuario: ' + j.nombre + ' (' + j.id + ')');
-            lineas.push('Tiempo en el servidor: ' + j.servidor_ms + ' ms');
-          } else {
-            lineas.push('Resultado: rechazado (' + j.motivo + ')');
-            if (j.motivo === 'no_autorizado') lineas.push('Tu ID de Telegram: ' + j.id);
+          if (!j.ok) {
+            var t = j.motivo === 'no_autorizado' ? 'Tu usuario no está autorizado. Tu ID de Telegram es ' + j.id + '; pásaselo al administrador.'
+              : 'El servidor rechazó la llamada (' + j.motivo + '). Cierra y abre la app.';
+            fuera(t);
+            throw { manejado: true };
           }
-          salida.textContent = lineas.join('\n');
+          return j.resultados;
         })
-        .catch(function (err) {
-          salida.textContent = etiqueta + ': error de conexión (' + err + ')';
+        .catch(function (e) {
+          if (e && e.manejado) throw e;
+          throw { red: true, mensaje: 'No hubo conexión con el servidor. Revisa el internet e intenta de nuevo.' };
+        })
+        .finally(function () {
+          S.ocupado = false;
+          $('cargando').hidden = true;
+          document.querySelectorAll('button').forEach(function (b) { b.disabled = false; });
         });
     }
+    // Llamada con sesión: si venció, pide el PIN y repite la misma llamada.
+    function llamarConSesion(acciones) {
+      return llamar(acciones).then(function (res) {
+        if (res.some(function (r) { return r.codigo === 'sin_sesion'; })) {
+          return new Promise(function (resolve, reject) {
+            S.trasPin = function () { llamarConSesion(acciones).then(resolve, reject); };
+            bloquear();
+          });
+        }
+        return res;
+      });
+    }
+    function errorDe(r) { return r && r.mensaje ? r.mensaje : 'Algo falló; intenta de nuevo.'; }
+    function fallaRed(idMsg) { return function (e) { if (e && e.manejado) return; msg(idMsg, (e && e.mensaje) || 'Algo falló; intenta de nuevo.'); }; }
+
+    function fuera(texto) { $('fuera-texto').textContent = texto; S.pila = []; mostrar('fuera', true); }
+
+    // Datos de Inicio, que también usan Cobros, Elegir y Nuevo préstamo.
+    var ACC_INICIO = [{ accion: 'config', datos: {} }, { accion: 'cartera', datos: {} }, { accion: 'cobrosDeHoy', datos: {} }, { accion: 'clientes', datos: {} }];
+    function guardarInicio(res) {
+      res.forEach(function (r, i) {
+        if (!r.ok) return;
+        var a = ACC_INICIO[i] && ACC_INICIO[i].accion;
+        if (a === 'config') { S.config = r.datos.config; S.hoy = r.datos.hoy; S.esAdmin = r.datos.esAdmin; }
+        if (a === 'cartera') S.cartera = r.datos;
+        if (a === 'cobrosDeHoy') S.cobros = r.datos;
+        if (a === 'clientes') S.clientes = r.datos.clientes;
+      });
+    }
+    // Las acciones que refrescan Inicio van al final de una llamada que guarda algo.
+    function conRefresco(acciones) { return acciones.concat(ACC_INICIO); }
+    function guardarRefresco(res, n) { guardarInicio(res.slice(n)); }
+
+    // ---------- PIN ----------
+    function clavePin() { return 'cricash_pin_' + (usuarioTg.id || ''); }
+    function modoPin(crear, texto) {
+      S.creandoPin = crear;
+      $('pin-titulo').textContent = crear ? 'Crea tu PIN' : 'Escribe tu PIN';
+      $('pin-pista').textContent = crear ? 'De 4 a 6 dígitos. Lo vas a escribir cada vez que abras la app.' : (texto || 'De 4 a 6 dígitos.');
+      $('pin2-caja').hidden = !crear;
+      $('pin-btn').textContent = crear ? 'Crear PIN y entrar' : 'Entrar';
+      $('pin1').value = ''; $('pin2').value = '';
+    }
+    function bloquear(texto) {
+      if (actual && actual !== 'pin' && actual !== 'fuera') actualAntesDeBloqueo = actual;
+      S.sesion = '';
+      var tiene = localStorage.getItem(clavePin()) === '1';
+      modoPin(!tiene, texto);
+      msg('pin-msg', '');
+      mostrar('pin', true);
+      if (tg && tg.BackButton) tg.BackButton.hide();
+      setTimeout(function () { $('pin1').focus(); }, 100);
+    }
+    $('pin-btn').onclick = function () {
+      var pin = $('pin1').value.trim();
+      if (!/^[0-9]{4,6}$/.test(pin)) return msg('pin-msg', 'El PIN debe tener de 4 a 6 dígitos.');
+      if (S.creandoPin && pin !== $('pin2').value.trim()) return msg('pin-msg', 'Los dos PIN no son iguales.');
+      msg('pin-msg', '');
+      var acc = [{ accion: S.creandoPin ? 'crearPin' : 'entrarPin', datos: { pin: pin } }].concat(ACC_INICIO);
+      llamar(acc).then(function (res) {
+        var r = res[0];
+        if (!r.ok) {
+          if (r.codigo === 'sin_pin') { localStorage.removeItem(clavePin()); modoPin(true); return msg('pin-msg', 'Todavía no tienes PIN. Crea uno.', 'aviso'); }
+          if (r.codigo === 'pin_existe') { localStorage.setItem(clavePin(), '1'); modoPin(false); return msg('pin-msg', 'Ya tienes un PIN. Escríbelo para entrar.', 'aviso'); }
+          $('pin1').value = ''; $('pin2').value = '';
+          return msg('pin-msg', errorDe(r));
+        }
+        localStorage.setItem(clavePin(), '1');
+        S.sesion = r.datos.sesion;
+        S.nombre = r.datos.nombre || usuarioTg.first_name || '';
+        guardarInicio(res.slice(1));
+        S.ultimoToque = Date.now();
+        var seguir = S.trasPin; S.trasPin = null;
+        var antes = actualAntesDeBloqueo; actualAntesDeBloqueo = '';
+        if (antes) { if (antes === 'inicio') pintarInicio(); mostrar(antes, true); } else irInicio();
+        if (seguir) seguir(); // repite la llamada que encontró la sesión vencida
+      }, fallaRed('pin-msg'));
+    };
+    $('pin1').addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      if (S.creandoPin) $('pin2').focus(); else $('pin-btn').click();
+    });
+    $('pin2').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('pin-btn').click(); });
+
+    // Se vuelve a pedir el PIN tras 5 minutos sin tocar la app.
+    ['touchstart', 'mousedown', 'keydown', 'scroll'].forEach(function (ev) { document.addEventListener(ev, function () { S.ultimoToque = Date.now(); }, { passive: true }); });
+    setInterval(function () {
+      if (S.sesion && !S.ocupado && actual !== 'pin' && actual !== 'fuera' && Date.now() - S.ultimoToque > INACTIVIDAD_MS) {
+        actualAntesDeBloqueo = actual;
+        bloquear('Pasaron 5 minutos sin uso. Escribe tu PIN para seguir.');
+      }
+    }, 15000);
+
+    // ---------- Inicio ----------
+    function pintarInicio() {
+      $('ini-hola').textContent = S.nombre ? 'Hola, ' + S.nombre : 'CriCash';
+      var c = S.cartera, cb = S.cobros;
+      $('ini-cartera').textContent = c ? rd(c.carteraTotal) : '—';
+      $('ini-activos').textContent = c ? String(c.activos) : '—';
+      if (cb) {
+        var total = 0, vencidos = 0;
+        cb.cobros.forEach(function (x) { total += (x.aCobrar && x.aCobrar.total) || 0; if (x.estado === 'vencido') vencidos++; });
+        $('ini-hoy').textContent = rd(total);
+        $('ini-hoy-n').textContent = cb.cobros.length + (cb.cobros.length === 1 ? ' préstamo' : ' préstamos');
+        $('ini-vencidos').textContent = String(vencidos);
+      }
+      $('ini-fecha').textContent = S.hoy ? 'Datos al ' + fecha(S.hoy) + '.' : '';
+      $('ini-admin').hidden = !S.esAdmin;
+    }
+    $('ini-actualizar').onclick = function () {
+      llamarConSesion(ACC_INICIO).then(function (res) { guardarInicio(res); pintarInicio(); }, function () {});
+    };
+    $('ini-cobros').onclick = function () { pintarCobros(); mostrar('cobros'); };
+    $('ini-pago').onclick = function () { $('eleg-buscar').value = ''; pintarElegir(); mostrar('elegir'); };
+    $('ini-nuevo').onclick = function () { empezarNuevo(); };
+    $('adm-btn').onclick = function () {
+      var id = $('adm-id').value.trim();
+      if (!/^[0-9]{3,20}$/.test(id)) return msg('adm-msg', 'Escribe el ID de Telegram (solo números).');
+      llamarConSesion([{ accion: 'restablecerPin', datos: { id: id } }]).then(function (res) {
+        var r = res[0];
+        if (!r.ok) return msg('adm-msg', errorDe(r));
+        msg('adm-msg', r.datos.existia ? 'Listo. Al abrir la app, ese usuario creará un PIN nuevo.' : 'Ese usuario no tenía PIN.', 'ok');
+        $('adm-id').value = '';
+      }, fallaRed('adm-msg'));
+    };
+
+    // ---------- Cobros de hoy ----------
+    function itemPrestamo(x, derecha, abajoIzq) {
+      return '<li data-codigo="' + esc(x.codigo) + '"><div class="arriba"><span>' + esc(x.nombre || x.cliente) + '</span><span>' + derecha + '</span></div>' +
+        '<div class="abajo"><span>' + abajoIzq + '</span><span>' + esc(x.codigo) + '</span></div></li>';
+    }
+    function pintarCobros() {
+      var cb = S.cobros || { cobros: [] };
+      $('cob-resumen').textContent = cb.cobros.length ? 'Primero los más atrasados. Toca uno para registrar el pago.' : 'No hay cobros para hoy.';
+      $('cob-lista').innerHTML = cb.cobros.map(function (x) {
+        if (x.error) return '<li><div class="arriba"><span>' + esc(x.nombre || x.cliente) + '</span></div><div class="abajo"><span>Error: ' + esc(x.error) + '</span></div></li>';
+        var tel = x.telefono ? ' · <a href="tel:' + esc(x.telefono) + '" onclick="event.stopPropagation()">' + esc(x.telefono) + '</a>' : '';
+        return itemPrestamo(x, rd(x.aCobrar.total), etiqueta(x.estado, x.diasAtraso, x.venceHoy) + tel);
+      }).join('');
+    }
+    $('cob-lista').onclick = function (e) { var li = e.target.closest('li[data-codigo]'); if (li) abrirPago(li.getAttribute('data-codigo')); };
+
+    // ---------- Elegir préstamo ----------
+    function normal(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+    function pintarElegir() {
+      var q = normal($('eleg-buscar').value);
+      var lista = ((S.cartera && S.cartera.prestamos) || []).filter(function (x) { return !q || normal(x.nombre).indexOf(q) !== -1 || normal(x.codigo).indexOf(q) !== -1; });
+      $('eleg-lista').innerHTML = lista.length ? lista.map(function (x) {
+        return itemPrestamo(x, rd(x.capitalPendiente), etiqueta(x.estado, x.diasAtraso) + (x.proxima ? ' · próxima ' + fecha(x.proxima.fecha) : ''));
+      }).join('') : '<p class="pista">No hay préstamos que coincidan.</p>';
+    }
+    $('eleg-buscar').oninput = pintarElegir;
+    $('eleg-lista').onclick = function (e) { var li = e.target.closest('li[data-codigo]'); if (li) abrirPago(li.getAttribute('data-codigo')); };
+
+    // ---------- Pago ----------
+    function abrirPago(codigo) {
+      llamarConSesion([{ accion: 'estado', datos: { codigo: codigo } }]).then(function (res) {
+        var r = res[0];
+        if (!r.ok) { alertaSimple(errorDe(r)); return; }
+        S.prestamo = r.datos;
+        prepararPago();
+        if (actual !== 'pago') mostrar('pago');
+      }, function (e) { if (!(e && e.manejado)) alertaSimple(e.mensaje); });
+    }
+    function alertaSimple(t) { if (tg && tg.showAlert) tg.showAlert(t); else window.alert(t); }
+    function prepararPago() {
+      var e = S.prestamo, c = e.condiciones || {};
+      $('pago-nombre').textContent = (e.cliente && e.cliente.nombre) || e.codigo;
+      $('pago-cond').textContent = e.codigo + ' · ' + rd(c.monto) + ' · ' + c.tasa + '% mensual · ' + (METODO[c.metodo] || c.metodo) + (c.metodo === 'irregular' ? '' : ' · ' + c.frecuencia);
+      var h = '<div>' + etiqueta(e.estado, e.diasAtraso) + '</div>';
+      if (e.estado === 'saldado') h += '<p>Este préstamo está saldado.</p>';
+      else {
+        h += '<table class="desglose">';
+        if (e.vencido.total > 0) {
+          h += '<tr><td>Para ponerse al día hoy</td><td><b>' + rd(e.vencido.total) + '</b></td></tr>';
+          if (e.vencido.mora) h += '<tr><td class="pista">· Mora</td><td class="pista">' + rd(e.vencido.mora) + '</td></tr>';
+          h += '<tr><td class="pista">· Interés</td><td class="pista">' + rd(e.vencido.interes) + '</td></tr>';
+          h += '<tr><td class="pista">· Capital vencido</td><td class="pista">' + rd(e.vencido.capital) + '</td></tr>';
+        }
+        if (e.proxima) h += '<tr><td>Próxima cuota (' + fecha(e.proxima.fecha) + ')</td><td>' + rd(e.proxima.total) + '</td></tr>';
+        h += '<tr><td>Capital pendiente</td><td>' + rd(e.capitalPendiente) + '</td></tr>';
+        h += '<tr><td>Saldo total hoy' + (e.penalidadSaldar ? ' (con penalidad ' + rd(e.penalidadSaldar) + ')' : '') + '</td><td>' + rd(e.saldoTotal) + '</td></tr>';
+        h += '</table>';
+      }
+      $('pago-estado').innerHTML = h;
+      $('pago-form').hidden = e.estado === 'saldado' || e.estado === 'anulado';
+      $('pago-fecha').value = S.hoy; $('pago-fecha').max = S.hoy;
+      ponerRadio('destino', 'cuota');
+      ponerRadio('excedente', c.excedente || 'acortar');
+      $('pago-prorroga').checked = false;
+      $('pago-prorroga-caja').hidden = !(e.vencido && e.vencido.capital > 0);
+      $('pago-monto').value = e.vencido && e.vencido.total > 0 ? String(e.vencido.total) : (e.proxima ? String(e.proxima.total) : '');
+      var at = [];
+      if (e.vencido && e.vencido.total > 0) at.push('<button class="sec chico" data-monto="' + e.vencido.total + '">Lo vencido ' + rd(e.vencido.total) + '</button>');
+      if (e.vencido && e.vencido.capital > 0) at.push('<button class="sec chico" data-monto="' + (e.vencido.mora + e.vencido.interes) + '" data-prorroga="1">Solo mora e interés ' + rd(e.vencido.mora + e.vencido.interes) + '</button>');
+      if (e.proxima && !(e.vencido && e.vencido.total > 0)) at.push('<button class="sec chico" data-monto="' + e.proxima.total + '">Próxima cuota ' + rd(e.proxima.total) + '</button>');
+      $('pago-atajos').innerHTML = at.join('');
+      msg('pago-msg', '');
+      pintarHistorial();
+    }
+    $('pago-atajos').onclick = function (ev) {
+      var b = ev.target.closest('button[data-monto]'); if (!b) return;
+      $('pago-monto').value = b.getAttribute('data-monto');
+      ponerRadio('destino', 'cuota');
+      $('pago-prorroga').checked = !!b.getAttribute('data-prorroga');
+      if (b.getAttribute('data-prorroga')) $('pago-mas').open = true;
+    };
+    document.querySelectorAll('input[name="destino"]').forEach(function (r) {
+      r.onchange = function () { if (radio('destino') === 'saldar' && S.prestamo) { $('pago-monto').value = String(S.prestamo.saldoTotal); $('pago-prorroga').checked = false; } };
+    });
+    function pintarHistorial() {
+      var e = S.prestamo, pagos = (e.pagos || []).slice().reverse();
+      $('pago-historial').innerHTML = pagos.length ? '<table><tr><th>Fecha</th><th>Monto</th><th>Código</th></tr>' + pagos.map(function (p) {
+        return '<tr><td>' + fecha(p.fecha) + (p.prorroga ? ' (prórroga)' : '') + '</td><td>' + rd(p.monto) + '</td><td>' + esc(p.codigo) + '</td></tr>';
+      }).join('') + '</table>' : '<p class="pista">Sin pagos vigentes.</p>';
+      var h = '';
+      if (e.anulable && e.anulable.ok) {
+        h = '<details><summary>Anular el último pago (' + esc(e.anulable.codigoPago) + ')</summary>' +
+          '<label for="anu-com">Motivo (obligatorio)</label><textarea id="anu-com"></textarea>' +
+          '<div class="msg error" id="anu-msg" hidden></div><button class="peligro" id="anu-btn">Anular pago</button>' +
+          '<p class="pista">Queda marcado como anulado, no se borra. Después de anular, otra anulación se habilita al registrar un pago nuevo.</p></details>';
+      } else if (e.anulable && !e.anulable.ok) {
+        h = '<p class="pista">' + esc(e.anulable.mensaje) + '</p>';
+      } else if (e.anulablePrestamo) {
+        h = '<details><summary>Anular este préstamo (no tiene pagos)</summary>' +
+          '<label for="anu-com">Motivo (obligatorio)</label><textarea id="anu-com"></textarea>' +
+          '<div class="msg error" id="anu-msg" hidden></div><button class="peligro" id="anu-ptm-btn">Anular préstamo</button></details>';
+      }
+      $('pago-anular').innerHTML = h;
+      if ($('anu-btn')) $('anu-btn').onclick = anularPago;
+      if ($('anu-ptm-btn')) $('anu-ptm-btn').onclick = function () { anularPrestamo(S.prestamo.codigo, 'anu-com', 'anu-msg'); };
+    }
+    function datosPago() {
+      var monto = entero($('pago-monto').value);
+      if (!(monto > 0)) { msg('pago-msg', 'Escribe el monto en pesos enteros, sin centavos.'); return null; }
+      var f = $('pago-fecha').value;
+      if (!f) { msg('pago-msg', 'Escribe la fecha del pago.'); return null; }
+      if (f > S.hoy) { msg('pago-msg', 'La fecha no puede ser después de hoy.'); return null; }
+      var d = { codigo: S.prestamo.codigo, fecha: f, monto: monto, destino: radio('destino'), excedente: radio('excedente') };
+      if ($('pago-prorroga').checked && d.destino === 'cuota') d.prorroga = true;
+      return d;
+    }
+    $('pago-ver').onclick = function () {
+      msg('pago-msg', '');
+      var d = datosPago(); if (!d) return;
+      llamarConSesion([{ accion: 'simularPago', datos: d }]).then(function (res) {
+        var r = res[0];
+        if (!r.ok || !r.datos || r.datos.ok === false) return msg('pago-msg', errorDe(r.ok ? r.datos : r));
+        S.pagoPendiente = { datos: d, desglose: r.datos.desglose, despues: r.datos.despues };
+        pintarConfirmar(null);
+        mostrar('confirmar');
+      }, fallaRed('pago-msg'));
+    };
+
+    // ---------- Confirmar pago ----------
+    function pintarConfirmar(aviso) {
+      var p = S.pagoPendiente, g = p.desglose, a = p.despues || {};
+      $('conf-titulo').textContent = ((S.prestamo.cliente && S.prestamo.cliente.nombre) || '') + ' · ' + S.prestamo.codigo + ' · ' + fecha(p.datos.fecha) + (p.datos.destino === 'saldar' ? ' · salda el préstamo' : '');
+      var filas = [['Mora', g.mora], ['Interés', g.interes]];
+      if (g.penalidad) filas.push(['Penalidad', g.penalidad]);
+      filas.push(['Capital', g.capital]);
+      var h = filas.map(function (f) { return '<tr><td>' + f[0] + (f[0] === 'Mora' && g.diasMora ? ' (' + g.diasMora + ' días)' : '') + '</td><td>' + rd(f[1]) + '</td></tr>'; }).join('');
+      h += '<tr class="total"><td>Total del pago</td><td>' + rd(g.monto) + '</td></tr>';
+      $('conf-tabla').innerHTML = h;
+      var d = [];
+      if (g.prorroga) d.push('Prórroga: el capital vencido pasa a una cuota nueva al final.');
+      if (g.excedente > 0) d.push(rd(g.excedente) + ' de más: ' + (g.opcionExcedente === 'bajar' ? 'baja las cuotas que faltan.' : 'acorta el plazo.'));
+      d.push('Capital pendiente después: <b>' + rd(g.saldoCapital) + '</b>');
+      if (g.interesPendiente) d.push('Interés que queda pendiente: ' + rd(g.interesPendiente));
+      if (g.moraPendiente) d.push('Mora que queda pendiente: ' + rd(g.moraPendiente));
+      if (a.proxima) d.push('Próxima cuota: ' + fecha(a.proxima.fecha) + ', ' + rd(a.proxima.total));
+      $('conf-despues').innerHTML = d.map(function (x) { return '<p>' + x + '</p>'; }).join('');
+      msg('conf-msg', aviso, 'aviso');
+    }
+    $('conf-corregir').onclick = volver;
+    $('conf-btn').onclick = function () {
+      var p = S.pagoPendiente;
+      var datos = Object.assign({}, p.datos, { esperado: { mora: p.desglose.mora, interes: p.desglose.interes, capital: p.desglose.capital } });
+      var acc = conRefresco([{ accion: 'registrarPago', datos: datos }, { accion: 'estado', datos: { codigo: p.datos.codigo } }]);
+      llamarConSesion(acc).then(function (res) {
+        var r = res[0];
+        var falla = !r.ok ? r : (r.datos && r.datos.ok === false ? r.datos : null);
+        if (falla) {
+          if (falla.codigo === 'desglose_cambio' && falla.desglose) {
+            p.desglose = falla.desglose;
+            pintarConfirmar('El desglose cambió desde que lo viste. Revísalo y confirma otra vez.');
+            return;
+          }
+          return msg('conf-msg', errorDe(falla), 'error');
+        }
+        guardarRefresco(res, 2);
+        if (res[1].ok) S.prestamo = res[1].datos;
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+        var g = r.datos.pago, e = r.datos.estado;
+        $('hecho-titulo').textContent = 'Pago registrado';
+        $('hecho-cuerpo').innerHTML = '<div class="msg ok">' + esc(g.codigo) + ' · ' + rd(g.monto) + ' · ' + fecha(g.fecha) + '</div>' +
+          '<table class="desglose"><tr><td>Mora</td><td>' + rd(g.mora) + '</td></tr><tr><td>Interés</td><td>' + rd(g.interes) + '</td></tr>' +
+          (g.penalidad ? '<tr><td>Penalidad</td><td>' + rd(g.penalidad) + '</td></tr>' : '') +
+          '<tr><td>Capital</td><td>' + rd(g.capital) + '</td></tr></table>' +
+          '<p>' + (e.estado === 'saldado' ? '<b>El préstamo quedó saldado.</b>' : 'Capital pendiente: <b>' + rd(e.capitalPendiente) + '</b>' + (e.proxima ? ' · próxima cuota ' + fecha(e.proxima.fecha) + ', ' + rd(e.proxima.total) : '')) + '</p>';
+        $('hecho-extra').innerHTML = '<button class="sec" id="hecho-ver">Ver el préstamo</button>';
+        $('hecho-ver').onclick = function () { S.pila = ['inicio']; prepararPago(); mostrar('pago', true); if (tg && tg.BackButton) tg.BackButton.show(); };
+        S.pila = [];
+        mostrar('hecho', true);
+      }, function (e) { if (!(e && e.manejado)) msg('conf-msg', e.mensaje + ' Antes de repetir, revisa en el préstamo si el pago quedó registrado.', 'error'); });
+    };
+    $('hecho-inicio').onclick = irInicio;
+
+    function anularPago() {
+      var com = $('anu-com').value.trim();
+      if (!com) return msg('anu-msg', 'Escribe el motivo.');
+      var e = S.prestamo;
+      var acc = conRefresco([{ accion: 'anularPago', datos: { codigo: e.codigo, codigoPago: e.anulable.codigoPago, comentario: com } }, { accion: 'estado', datos: { codigo: e.codigo } }]);
+      llamarConSesion(acc).then(function (res) {
+        var r = res[0], falla = !r.ok ? r : (r.datos && r.datos.ok === false ? r.datos : null);
+        if (falla) return msg('anu-msg', errorDe(falla));
+        guardarRefresco(res, 2);
+        if (res[1].ok) S.prestamo = res[1].datos;
+        prepararPago();
+        alertaSimple('Pago anulado (' + r.datos.codigoAnulacion + ').');
+      }, fallaRed('anu-msg'));
+    }
+    function anularPrestamo(codigo, idCom, idMsg) {
+      var com = $(idCom).value.trim();
+      if (!com) return msg(idMsg, 'Escribe el motivo.');
+      llamarConSesion(conRefresco([{ accion: 'anularPrestamo', datos: { codigo: codigo, comentario: com } }])).then(function (res) {
+        var r = res[0], falla = !r.ok ? r : (r.datos && r.datos.ok === false ? r.datos : null);
+        if (falla) return msg(idMsg, errorDe(falla));
+        guardarRefresco(res, 1);
+        $('hecho-titulo').textContent = 'Préstamo anulado';
+        $('hecho-cuerpo').innerHTML = '<div class="msg ok">' + esc(codigo) + ' quedó anulado (' + esc(r.datos.codigoAnulacion) + '). No se borra: queda en el historial.</div>';
+        $('hecho-extra').innerHTML = '';
+        S.pila = [];
+        mostrar('hecho', true);
+      }, fallaRed(idMsg));
+    }
+
+    // ---------- Nuevo préstamo: cliente ----------
+    function empezarNuevo() {
+      S.cliente = null; S.clienteNuevo = null;
+      $('nv-buscar').value = ''; $('nv-form').hidden = true; $('nv-nuevo-btn').hidden = false;
+      ['nv-doc', 'nv-nombre', 'nv-tel', 'nv-dir'].forEach(function (id) { $(id).value = ''; });
+      ponerRadio('tipodoc', 'cedula');
+      msg('nv-msg', ''); msg('nv-existe', '');
+      pintarClientes();
+      llenarCondiciones();
+      mostrar('nuevo');
+    }
+    function docFormato(c) { return c.tipoDoc === 'cedula' && c.documento.length === 11 ? c.documento.slice(0, 3) + '-' + c.documento.slice(3, 10) + '-' + c.documento.slice(10) : c.documento; }
+    function pintarClientes() {
+      var q = normal($('nv-buscar').value), qd = q.replace(/[^0-9a-z]/g, '');
+      var lista = q ? S.clientes.filter(function (c) {
+        return normal(c.nombre).indexOf(q) !== -1 || (qd && (normal(c.documento).indexOf(qd) !== -1 || (c.telefono && c.telefono.indexOf(qd) !== -1)));
+      }) : [];
+      $('nv-lista').innerHTML = !q ? '<p class="pista">' + S.clientes.length + ' clientes registrados.</p>' : lista.length ? lista.slice(0, 30).map(function (c) {
+        return '<li data-cl="' + esc(c.codigo) + '"><div class="arriba"><span>' + esc(c.nombre) + '</span></div><div class="abajo"><span>' +
+          esc((c.tipoDoc === 'pasaporte' ? 'Pasaporte ' : '') + docFormato(c)) + (c.telefono ? ' · ' + esc(c.telefono) : '') + '</span><span>' + esc(c.codigo) + '</span></div></li>';
+      }).join('') : '<p class="pista">No hay clientes que coincidan.</p>';
+    }
+    $('nv-buscar').oninput = pintarClientes;
+    $('nv-lista').onclick = function (e) {
+      var li = e.target.closest('li[data-cl]'); if (!li) return;
+      elegirCliente(S.clientes.filter(function (c) { return c.codigo === li.getAttribute('data-cl'); })[0]);
+    };
+    function elegirCliente(c) { S.cliente = c; S.clienteNuevo = null; pintarClienteCond(); mostrar('cond'); }
+    $('nv-nuevo-btn').onclick = function () {
+      $('nv-form').hidden = false; $('nv-nuevo-btn').hidden = true;
+      var q = $('nv-buscar').value.trim();
+      if (/^[0-9\-\s]{11,13}$/.test(q)) $('nv-doc').value = q; else if (q && !/[0-9]/.test(q)) $('nv-nombre').value = q;
+      revisarDocumento();
+      $('nv-doc').focus();
+    };
+    function documentoLimpio() {
+      var tipo = radio('tipodoc'), n = $('nv-doc').value.trim();
+      return tipo === 'cedula' ? { tipo: tipo, numero: n.replace(/[\s-]/g, '') } : { tipo: tipo, numero: n.toUpperCase().replace(/\s/g, '') };
+    }
+    function clientePorDocumento(d) { return S.clientes.filter(function (c) { return c.tipoDoc === d.tipo && c.documento === d.numero; })[0]; }
+    function revisarDocumento() {
+      var ya = clientePorDocumento(documentoLimpio());
+      if (ya) {
+        $('nv-existe').innerHTML = 'Ya existe: <b>' + esc(ya.nombre) + '</b> (' + esc(ya.codigo) + '). <button class="sec chico" id="nv-usar">Usar este cliente</button>';
+        $('nv-existe').hidden = false;
+        $('nv-usar').onclick = function () { elegirCliente(ya); };
+      } else { $('nv-existe').hidden = true; }
+    }
+    $('nv-doc').oninput = revisarDocumento;
+    document.querySelectorAll('input[name="tipodoc"]').forEach(function (r) { r.onchange = revisarDocumento; });
+    $('nv-seguir').onclick = function () {
+      var d = documentoLimpio();
+      if (d.tipo === 'cedula' && !/^[0-9]{11}$/.test(d.numero)) return msg('nv-msg', 'La cédula debe tener 11 dígitos.');
+      if (d.tipo === 'pasaporte' && !/^[A-Z0-9]{5,20}$/.test(d.numero)) return msg('nv-msg', 'El pasaporte debe tener de 5 a 20 letras o números.');
+      if (clientePorDocumento(d)) return msg('nv-msg', 'Ese documento ya está registrado. Usa el cliente que sale arriba.');
+      var nombre = $('nv-nombre').value.trim().replace(/\s+/g, ' ');
+      if (nombre.length < 3) return msg('nv-msg', 'Escribe el nombre del cliente.');
+      var tel = $('nv-tel').value.replace(/[^0-9]/g, '');
+      if (tel && (tel.length < 7 || tel.length > 15)) return msg('nv-msg', 'Revisa el teléfono.');
+      msg('nv-msg', '');
+      S.cliente = null;
+      S.clienteNuevo = { tipoDoc: d.tipo, documento: d.numero, nombre: nombre, telefono: tel, direccion: $('nv-dir').value.trim() };
+      pintarClienteCond();
+      mostrar('cond');
+    };
+
+    // ---------- Nuevo préstamo: condiciones ----------
+    function pintarClienteCond() {
+      var c = S.cliente || S.clienteNuevo;
+      $('cd-cliente').innerHTML = '<b>' + esc(c.nombre) + '</b><div class="pista">' + esc((c.tipoDoc === 'pasaporte' ? 'Pasaporte ' : 'Cédula ') + docFormato(c)) +
+        (S.clienteNuevo ? ' · cliente nuevo, se guarda al crear el préstamo' : ' · ' + esc(c.codigo)) + '</div>';
+    }
+    function graciaDe(frec, metodo) { var g = S.config || {}; return metodo === 'irregular' ? g.gracia_mensual : g['gracia_' + frec]; }
+    function llenarCondiciones() {
+      var g = S.config || {};
+      $('cd-monto').value = '';
+      $('cd-tasa').value = g.tasa; $('cd-mora').value = g.mora;
+      $('cd-metodo').value = g.metodo || 'capital_igual';
+      ponerRadio('intvenc', g.interes_venc || 'periodico');
+      $('cd-frec').value = g.frecuencia || 'mensual';
+      $('cd-n').value = '';
+      $('cd-desem').value = S.hoy; $('cd-desem').max = S.hoy;
+      $('cd-gastos').value = '0'; $('cd-gmodo').value = 'aparte';
+      $('cd-pentipo').value = g.penalidad_tipo || 'ninguna'; $('cd-penval').value = g.penalidad_valor || 0;
+      $('cd-exced').value = g.excedente || 'acortar';
+      $('cd-irr').innerHTML = ''; agregarIrr(); agregarIrr();
+      ajustarMetodo(true);
+      msg('cd-msg', '');
+    }
+    function ajustarMetodo(reponerFechas) {
+      var m = $('cd-metodo').value;
+      $('cd-venc-caja').hidden = m !== 'vencimiento';
+      $('cd-regular').hidden = m === 'irregular';
+      $('cd-primer-caja').hidden = m === 'irregular';
+      $('cd-irr-caja').hidden = m !== 'irregular';
+      $('cd-gracia').value = graciaDe($('cd-frec').value, m);
+      if (reponerFechas) $('cd-primer').value = sumarDias($('cd-desem').value, FREC_DIAS[$('cd-frec').value] || 30);
+      sumaIrr();
+    }
+    $('cd-metodo').onchange = function () { ajustarMetodo(false); };
+    $('cd-frec').onchange = function () { ajustarMetodo(true); };
+    $('cd-desem').onchange = function () { ajustarMetodo(true); };
+    function agregarIrr() {
+      var div = document.createElement('div');
+      div.className = 'fila irr';
+      div.innerHTML = '<div><label>Fecha</label><input type="date" class="irr-f"></div><div><label>Capital (RD$)</label><input inputmode="numeric" class="irr-c"></div>' +
+        '<div style="flex:0 0 44px"><label>&nbsp;</label><button class="peligro chico irr-x" style="margin:0">✕</button></div>';
+      $('cd-irr').appendChild(div);
+      div.querySelector('.irr-c').oninput = sumaIrr;
+      div.querySelector('.irr-x').onclick = function () { div.remove(); sumaIrr(); };
+    }
+    $('cd-irr-mas').onclick = agregarIrr;
+    $('cd-monto').oninput = sumaIrr;
+    function sumaIrr() {
+      if ($('cd-metodo').value !== 'irregular') return;
+      var s = 0; document.querySelectorAll('.irr-c').forEach(function (i) { s += entero(i.value) || 0; });
+      var m = entero($('cd-monto').value) || 0;
+      var fin = $('cd-gmodo').value === 'financiado' ? m + (entero($('cd-gastos').value) || 0) : m;
+      $('cd-irr-suma').textContent = 'Suma del capital: ' + rd(s) + ' de ' + rd(fin) + (s === fin ? ' ✓' : ' (debe ser igual)');
+    }
+    function leerCondiciones() {
+      var monto = entero($('cd-monto').value);
+      if (!(monto > 0)) return 'Escribe el monto en pesos enteros.';
+      var tasa = numero($('cd-tasa').value), mora = numero($('cd-mora').value);
+      if (!(tasa >= 0) || tasa > 100) return 'Revisa la tasa.';
+      if (!(mora >= 0) || mora > 100) return 'Revisa la mora.';
+      var metodo = $('cd-metodo').value;
+      var gracia = entero($('cd-gracia').value);
+      if (!(gracia >= 0)) return 'Revisa los días de gracia.';
+      var gastos = entero($('cd-gastos').value || '0');
+      if (!(gastos >= 0)) return 'Los gastos van en pesos enteros.';
+      var d = { monto: monto, tasa: tasa, mora: mora, metodo: metodo, gracia: gracia, fechaDesembolso: $('cd-desem').value,
+                excedente: $('cd-exced').value, gastos: { monto: gastos, modo: $('cd-gmodo').value },
+                penalidad: { tipo: $('cd-pentipo').value, valor: numero($('cd-penval').value) || 0 } };
+      if (!d.fechaDesembolso) return 'Escribe la fecha del desembolso.';
+      if (metodo === 'irregular') {
+        d.cuotasIrregulares = [];
+        var malo = '';
+        document.querySelectorAll('#cd-irr .irr').forEach(function (div) {
+          var f = div.querySelector('.irr-f').value, c = entero(div.querySelector('.irr-c').value);
+          if (!f && !div.querySelector('.irr-c').value) return;
+          if (!f || !(c >= 0)) malo = 'Cada cuota del plan irregular necesita fecha y capital en pesos enteros.';
+          d.cuotasIrregulares.push({ fecha: f, capital: c });
+        });
+        if (malo) return malo;
+        if (!d.cuotasIrregulares.length) return 'Agrega las cuotas del plan irregular.';
+      } else {
+        d.frecuencia = $('cd-frec').value;
+        d.nCuotas = entero($('cd-n').value);
+        if (!(d.nCuotas >= 1)) return 'Escribe el número de cuotas.';
+        d.fechaPrimerPago = $('cd-primer').value;
+        if (!d.fechaPrimerPago) return 'Escribe la fecha del primer pago.';
+        if (metodo === 'vencimiento') d.interesVenc = radio('intvenc');
+      }
+      return d;
+    }
+    $('cd-ver').onclick = function () {
+      var d = leerCondiciones();
+      if (typeof d === 'string') return msg('cd-msg', d);
+      msg('cd-msg', '');
+      llamarConSesion([{ accion: 'plan', datos: d }]).then(function (res) {
+        var r = res[0];
+        if (!r.ok) return msg('cd-msg', errorDe(r));
+        S.condiciones = d;
+        pintarPlan(r.datos);
+        mostrar('plan');
+      }, fallaRed('cd-msg'));
+    };
+
+    // ---------- Nuevo préstamo: plan ----------
+    function pintarPlan(plan) {
+      var p = plan.prestamo, t = plan.totales, c = S.cliente || S.clienteNuevo;
+      var r = '<b>' + esc(c.nombre) + '</b> · ' + rd(p.monto) + ' · ' + p.tasa + '% mensual · ' + (METODO[p.metodo] || p.metodo) +
+        ' · desembolso ' + fecha(p.fechaDesembolso) + ' · gracia ' + p.gracia + ' días';
+      if (p.montoEntregado !== p.monto) r += '<br>Se le entrega: <b>' + rd(p.montoEntregado) + '</b>';
+      if (p.capital !== p.monto) r += '<br>Capital con gastos financiados: ' + rd(p.capital);
+      if (p.gastos && p.gastos.monto && p.gastos.modo === 'aparte') r += '<br>Gastos aparte: ' + rd(p.gastos.monto);
+      $('pl-resumen').innerHTML = r;
+      $('pl-tabla').innerHTML = '<tr><th>#</th><th>Fecha</th><th>Capital</th><th>Interés</th><th>Cuota</th></tr>' +
+        plan.cuotas.map(function (q) { return '<tr><td>' + q.n + '</td><td>' + fecha(q.fecha) + '</td><td>' + rd(q.capital) + '</td><td>' + rd(q.interes) + '</td><td>' + rd(q.total) + '</td></tr>'; }).join('') +
+        '<tr><td></td><td><b>Total</b></td><td><b>' + rd(t.capital) + '</b></td><td><b>' + rd(t.interes) + '</b></td><td><b>' + rd(t.total) + '</b></td></tr>';
+      msg('pl-msg', '');
+    }
+    $('pl-corregir').onclick = volver;
+    $('pl-crear').onclick = function () {
+      var d = Object.assign({}, S.condiciones);
+      if (S.cliente) d.cliente = S.cliente.codigo; else d.clienteNuevo = S.clienteNuevo;
+      llamarConSesion(conRefresco([{ accion: 'crearPrestamo', datos: d }])).then(function (res) {
+        var r = res[0];
+        if (!r.ok) return msg('pl-msg', errorDe(r));
+        guardarRefresco(res, 1);
+        var plan = r.datos;
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+        $('hecho-titulo').textContent = 'Préstamo creado';
+        $('hecho-cuerpo').innerHTML = '<div class="msg ok">' + esc(plan.prestamo.codigo) + ' para ' + esc(plan.cliente.nombre) + ' · ' + rd(plan.prestamo.monto) + '</div>' +
+          (plan.clienteExistia ? '<div class="msg aviso">Ese documento ya estaba registrado: el préstamo quedó a nombre de ' + esc(plan.cliente.nombre) + ' (' + esc(plan.cliente.codigo) + ').</div>' : '') +
+          '<p>Primera cuota: ' + fecha(plan.cuotas[0].fecha) + ', ' + rd(plan.cuotas[0].total) + '. ' + plan.cuotas.length + (plan.cuotas.length === 1 ? ' cuota.' : ' cuotas.') + '</p>';
+        $('hecho-extra').innerHTML = '<details><summary>Anular este préstamo (si fue un error)</summary><label for="hecho-com">Motivo (obligatorio)</label><textarea id="hecho-com"></textarea>' +
+          '<div class="msg error" id="hecho-msg" hidden></div><button class="peligro" id="hecho-anular">Anular préstamo</button></details>';
+        $('hecho-anular').onclick = function () { anularPrestamo(plan.prestamo.codigo, 'hecho-com', 'hecho-msg'); };
+        S.pila = [];
+        mostrar('hecho', true);
+      }, fallaRed('pl-msg'));
+    };
+
+    // ---------- Arranque ----------
+    if (!initData) { fuera('Abre esta app desde el bot de Telegram.'); return; }
+    tg.ready();
+    if (tg.expand) tg.expand();
+    if (tg.BackButton) tg.BackButton.onClick(volver);
+    bloquear();
+  })();
   </script>
 </body>
 </html>
