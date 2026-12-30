@@ -130,6 +130,7 @@
     <div id="ind-cuerpo"></div>
     <button class="sec" id="ini-actualizar">Actualizar</button>
     <p class="pista" id="ini-fecha"></p>
+    <button class="sec" id="ini-config" hidden>Configuración (administrador)</button>
     <details id="ini-admin" hidden>
       <summary>Administrador: restablecer un PIN</summary>
       <label for="adm-id">ID de Telegram del usuario</label>
@@ -238,6 +239,53 @@
     <div id="pf-avisos"></div>
     <button class="sec" id="pf-nuevo">Nuevo préstamo para este cliente</button>
     <div id="pf-prestamos"></div>
+  </section>
+
+  <!-- Bloque D: configuración (solo administrador) -->
+  <section class="pantalla" id="p-config" hidden>
+    <h1>Configuración</h1>
+    <p class="pista">Son los valores que se proponen en cada préstamo nuevo. Los préstamos ya creados no cambian.</p>
+    <label for="cf-plan">Plan del prestamista</label>
+    <select id="cf-plan"><option value="basico">Básico (capital igual y al vencimiento)</option><option value="personalizado">Personalizado (añade el plan irregular)</option></select>
+    <label>Frecuencias que usa</label>
+    <div class="opciones" id="cf-frecs">
+      <label><input type="checkbox" value="semanal">Semanal</label><label><input type="checkbox" value="quincenal">Quincenal</label><label><input type="checkbox" value="mensual">Mensual</label>
+    </div>
+    <label>Métodos que usa</label>
+    <div class="opciones" id="cf-mets">
+      <label><input type="checkbox" value="capital_igual">Capital igual</label><label><input type="checkbox" value="vencimiento">Al vencimiento</label><label id="cf-irr-lbl"><input type="checkbox" value="irregular">Irregular</label>
+    </div>
+    <div class="fila">
+      <div><label for="cf-frec">Frecuencia por defecto</label><select id="cf-frec"><option value="semanal">Semanal</option><option value="quincenal">Quincenal</option><option value="mensual">Mensual</option></select></div>
+      <div><label for="cf-met">Método por defecto</label><select id="cf-met"><option value="capital_igual">Capital igual</option><option value="vencimiento">Al vencimiento</option><option value="irregular">Irregular</option></select></div>
+    </div>
+    <label>Al vencimiento, el interés se cobra</label>
+    <div class="opciones"><label><input type="radio" name="cf-intvenc" value="periodico">Cada período</label><label><input type="radio" name="cf-intvenc" value="final">Todo al final</label></div>
+    <div class="fila">
+      <div><label for="cf-tasa">Tasa mensual (%)</label><input id="cf-tasa" inputmode="decimal"></div>
+      <div><label for="cf-mora">Mora mensual (%)</label><input id="cf-mora" inputmode="decimal"></div>
+    </div>
+    <label>Días de gracia</label>
+    <div class="fila">
+      <div><label for="cf-gs">Semanal</label><input id="cf-gs" inputmode="numeric"></div>
+      <div><label for="cf-gq">Quincenal</label><input id="cf-gq" inputmode="numeric"></div>
+      <div><label for="cf-gm">Mensual e irregular</label><input id="cf-gm" inputmode="numeric"></div>
+    </div>
+    <label for="cf-exced">Pago de más</label>
+    <select id="cf-exced"><option value="acortar">Acortar el plazo</option><option value="bajar">Bajar la cuota</option></select>
+    <div class="fila">
+      <div><label for="cf-pentipo">Penalidad por saldar antes</label><select id="cf-pentipo"><option value="ninguna">Ninguna</option><option value="fija">Fija (RD$)</option><option value="porcentaje">% del capital pendiente</option></select></div>
+      <div><label for="cf-penval">Valor</label><input id="cf-penval" inputmode="decimal"></div>
+    </div>
+    <div class="fila">
+      <div><label for="cf-gastos">Gastos de desembolso (RD$)</label><input id="cf-gastos" inputmode="numeric"></div>
+      <div><label for="cf-gmodo">Los gastos se</label><select id="cf-gmodo"><option value="aparte">pagan aparte</option><option value="descontado">descuentan</option><option value="financiado">financian</option></select></div>
+    </div>
+    <label for="cf-pror">Prórrogas de solo interés antes del aviso</label>
+    <input id="cf-pror" inputmode="numeric">
+    <div class="caja" id="cf-apagado"></div>
+    <div class="msg error" id="cf-msg" hidden></div>
+    <button id="cf-guardar">Guardar configuración</button>
   </section>
 
   <!-- Editar datos del cliente -->
@@ -606,9 +654,62 @@
       }
       $('ini-fecha').textContent = S.hoy ? 'Datos al ' + fecha(S.hoy) + '.' : '';
       $('ini-admin').hidden = !S.esAdmin;
+      $('ini-config').hidden = !S.esAdmin;
       pintarBotonesVenc();
       pintarIndicadores();
     }
+    // ---------- Bloque D: configuración ----------
+    function listaCfg(v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
+    function metodosOfrecidos(g) { var m = listaCfg(g.metodos); return g.plan === 'personalizado' ? m : m.filter(function (x) { return x !== 'irregular'; }); }
+    function marcados(id) { return Array.from(document.querySelectorAll('#' + id + ' input:checked')).map(function (i) { return i.value; }); }
+    function pintarApagado() {
+      var a = [];
+      if (!(entero($('cf-gastos').value) > 0)) a.push('Gastos de desembolso por defecto: apagado (0).');
+      if (!(entero($('cf-pror').value) > 0)) a.push('Aviso por prórrogas repetidas: apagado (0).');
+      if ($('cf-pentipo').value === 'ninguna') a.push('Penalidad por saldar antes: apagada.');
+      if ($('cf-plan').value !== 'personalizado') a.push('Plan irregular: apagado (plan Básico).');
+      $('cf-apagado').innerHTML = a.length ? a.map(function (x) { return '<p class="pista">' + esc(x) + '</p>'; }).join('') : '<p class="pista">Todo está encendido.</p>';
+      var irr = document.querySelector('#cf-mets input[value="irregular"]');
+      $('cf-irr-lbl').hidden = $('cf-plan').value !== 'personalizado';
+      if ($('cf-plan').value !== 'personalizado') irr.checked = false;
+    }
+    function abrirConfig() {
+      var g = S.config || {};
+      $('cf-plan').value = g.plan || 'personalizado';
+      document.querySelectorAll('#cf-frecs input').forEach(function (i) { i.checked = listaCfg(g.frecuencias).indexOf(i.value) !== -1; });
+      document.querySelectorAll('#cf-mets input').forEach(function (i) { i.checked = listaCfg(g.metodos).indexOf(i.value) !== -1; });
+      $('cf-frec').value = g.frecuencia; $('cf-met').value = g.metodo; ponerRadio('cf-intvenc', g.interes_venc || 'periodico');
+      $('cf-tasa').value = g.tasa; $('cf-mora').value = g.mora; $('cf-gs').value = g.gracia_semanal; $('cf-gq').value = g.gracia_quincenal; $('cf-gm').value = g.gracia_mensual;
+      $('cf-exced').value = g.excedente; $('cf-pentipo').value = g.penalidad_tipo; $('cf-penval').value = g.penalidad_valor;
+      $('cf-gastos').value = g.gastos_monto; $('cf-gmodo').value = g.gastos_modo; $('cf-pror').value = g.prorrogas_aviso;
+      msg('cf-msg', ''); pintarApagado();
+      mostrar('config');
+    }
+    $('ini-config').onclick = abrirConfig;
+    ['cf-plan', 'cf-pentipo'].forEach(function (id) { $(id).onchange = pintarApagado; });
+    ['cf-gastos', 'cf-pror'].forEach(function (id) { $(id).oninput = pintarApagado; });
+    $('cf-guardar').onclick = function () {
+      var d = { plan: $('cf-plan').value, frecuencias: marcados('cf-frecs'), metodos: marcados('cf-mets'), frecuencia: $('cf-frec').value, metodo: $('cf-met').value,
+        interes_venc: radio('cf-intvenc'), tasa: $('cf-tasa').value, mora: $('cf-mora').value, gracia_semanal: $('cf-gs').value, gracia_quincenal: $('cf-gq').value,
+        gracia_mensual: $('cf-gm').value, excedente: $('cf-exced').value, penalidad_tipo: $('cf-pentipo').value, penalidad_valor: $('cf-penval').value || '0',
+        gastos_monto: String($('cf-gastos').value).replace(/[,\s]/g, ''), gastos_modo: $('cf-gmodo').value, prorrogas_aviso: $('cf-pror').value };
+      if (!d.frecuencias.length) return msg('cf-msg', 'Marca al menos una frecuencia.');
+      if (d.frecuencias.indexOf(d.frecuencia) === -1) return msg('cf-msg', 'La frecuencia por defecto tiene que estar marcada.');
+      if (d.metodos.indexOf(d.metodo) === -1) return msg('cf-msg', 'El método por defecto tiene que estar marcado.');
+      msg('cf-msg', '');
+      llamarConSesion([{ accion: 'guardarConfig', datos: d }]).then(function (res) {
+        var r = res[0], falla = !r.ok ? r : (r.datos && r.datos.ok === false ? r.datos : null);
+        if (falla) return msg('cf-msg', errorDe(falla));
+        S.config = r.datos.config;
+        volver();
+        alertaSimple(r.datos.cambios ? 'Configuración guardada. Vale para los préstamos nuevos.' : 'No había cambios.');
+      }, fallaRed('cf-msg'));
+    };
+    function avisoProrrogas(n) {
+      var lim = Number((S.config || {}).prorrogas_aviso) || 0;
+      return lim > 0 && n >= lim ? '<div class="msg aviso">Lleva ' + n + (n === 1 ? ' prórroga' : ' prórrogas') + ' de solo interés (el aviso salta a las ' + lim + ').</div>' : '';
+    }
+
     // ---------- Bloque C: indicadores ----------
     var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
     var TRAMO_TXT = { al_dia: 'Al día', '1_30': '1 a 30 días', '31_60': '31 a 60 días', '61_90': '61 a 90 días', mas_90: 'Más de 90 días' };
@@ -719,6 +820,7 @@
         h += '<tr><td>Saldo total hoy' + (e.penalidadSaldar ? ' (con penalidad ' + rd(e.penalidadSaldar) + ')' : '') + '</td><td>' + rd(e.saldoTotal) + '</td></tr>';
         h += '</table>';
       }
+      h += avisoProrrogas(e.prorrogas || 0);
       $('pago-estado').innerHTML = h;
       $('pago-form').hidden = e.estado === 'saldado' || e.estado === 'anulado';
       $('pago-fecha').value = S.hoy; $('pago-fecha').max = S.hoy;
@@ -1102,6 +1204,7 @@
       h += '<p class="pista">' + rd(k.monto) + ' · ' + k.tasa + '% mensual · mora ' + k.mora + '% · ' + (METODO[k.metodo] || k.metodo) + (k.metodo === 'irregular' ? '' : ' · ' + k.frecuencia) +
         ' · desembolso ' + fecha(k.fechaDesembolso) + ' · gracia ' + k.gracia + ' días</p>';
       if (x.error) h += '<div class="msg error">' + esc(x.error) + '</div>';
+      if (x.estado !== 'saldado') h += avisoProrrogas(x.prorrogas || 0);
       if (activo) {
         h += '<p>Capital pendiente <b>' + rd(x.capitalPendiente) + '</b> · saldo total hoy ' + rd(x.saldoTotal) + '</p>';
         if (x.vencido && x.vencido.total > 0) h += '<p>Para ponerse al día: <b>' + rd(x.vencido.total) + '</b></p>';
@@ -1317,12 +1420,15 @@
       var g = S.config || {};
       $('cd-monto').value = '';
       $('cd-tasa').value = g.tasa; $('cd-mora').value = g.mora;
-      $('cd-metodo').value = g.metodo || 'capital_igual';
+      var mets = metodosOfrecidos(g), frecs = listaCfg(g.frecuencias);
+      Array.from($('cd-metodo').options).forEach(function (o) { if (o.value !== 'nivelada') { o.hidden = mets.indexOf(o.value) === -1; o.disabled = o.hidden; } });
+      Array.from($('cd-frec').options).forEach(function (o) { o.hidden = frecs.indexOf(o.value) === -1; o.disabled = o.hidden; });
+      $('cd-metodo').value = mets.indexOf(g.metodo) !== -1 ? g.metodo : mets[0];
       ponerRadio('intvenc', g.interes_venc || 'periodico');
-      $('cd-frec').value = g.frecuencia || 'mensual';
+      $('cd-frec').value = frecs.indexOf(g.frecuencia) !== -1 ? g.frecuencia : frecs[0];
       $('cd-n').value = '';
       $('cd-desem').value = S.hoy; $('cd-desem').max = S.hoy;
-      $('cd-gastos').value = '0'; $('cd-gmodo').value = 'aparte';
+      $('cd-gastos').value = String(g.gastos_monto || 0); $('cd-gmodo').value = g.gastos_modo || 'aparte';
       $('cd-pentipo').value = g.penalidad_tipo || 'ninguna'; $('cd-penval').value = g.penalidad_valor || 0;
       $('cd-exced').value = g.excedente || 'acortar';
       $('cd-irr').innerHTML = ''; agregarIrr(); agregarIrr();
