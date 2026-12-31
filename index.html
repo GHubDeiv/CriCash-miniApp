@@ -92,6 +92,14 @@
   <section class="pantalla" id="p-fuera" hidden>
     <h1>CriCash</h1>
     <p id="fuera-texto">Abre esta app desde el bot de Telegram.</p>
+    <button id="fuera-reintentar" hidden>Intentar de nuevo</button>
+  </section>
+
+  <!-- Varios prestamistas: elegir la cartera (solo si el ID está en más de un libro) -->
+  <section class="pantalla" id="p-carteras" hidden>
+    <h1>¿Qué cartera?</h1>
+    <p class="pista">Cada cartera tiene su propio PIN.</p>
+    <div id="car-lista"></div>
   </section>
 
   <!-- PIN -->
@@ -110,6 +118,7 @@
   <!-- Inicio -->
   <section class="pantalla" id="p-inicio" hidden>
     <h1 id="ini-hola">CriCash</h1>
+    <p class="pista" id="ini-cartera-nom" hidden></p>
     <div class="tarjetas">
       <div class="tarjeta ancha"><div class="pista">Cartera (capital pendiente)</div><div class="num" id="ini-cartera">—</div></div>
       <div class="tarjeta"><div class="pista">Préstamos activos</div><div class="num" id="ini-activos">—</div></div>
@@ -138,6 +147,7 @@
     <div id="ind-cuerpo"></div>
     <button class="sec" id="ini-actualizar">Actualizar</button>
     <p class="pista" id="ini-fecha"></p>
+    <button class="sec" id="ini-carteras" hidden>Cambiar de cartera</button>
     <button class="sec" id="ini-config" hidden>Configuración (administrador)</button>
     <details id="ini-admin" hidden>
       <summary>Administrador: restablecer un PIN</summary>
@@ -601,6 +611,9 @@
     'use strict';
     // URL /exec del Apps Script. No es secreta: la seguridad está en la firma de Telegram y el PIN.
     var API_URL = window.CRICASH_API_URL || 'https://script.google.com/macros/s/AKfycbzGTmzhBUopka19Jd8xScgzhzVgSQYbeUHWpH8OR7SXizwlSfHjrtG8CrLM5h6_XAIuDg/exec';
+    // Varios prestamistas: el directorio dice a qué libro va cada ID. Vacío = un solo libro (API_URL), como antes.
+    var DIRECTORIO_URL = window.CRICASH_DIRECTORIO_URL || 'https://script.google.com/macros/s/AKfycbz5sF1oahl6pb2fRqKp8p2cVmoCuzpnUbTcuYxRUqpyFN6073dOiITBLVUIQhZHxN3Lgg/exec';
+    var CLAVE_CARTERAS = 'cricash_carteras', CLAVE_SELECCION = 'cricash_cartera_sel';
     var INACTIVIDAD_MS = 5 * 60 * 1000;
 
     var tg = window.Telegram && window.Telegram.WebApp;
@@ -609,7 +622,8 @@
 
     var S = { sesion: '', creandoPin: false, ocupado: false, config: null, hoy: '', esAdmin: false, nombre: '',
               cartera: null, cobros: null, clientes: [], pila: [], prestamo: null, pagoPendiente: null,
-              cliente: null, clienteNuevo: null, condiciones: null, garantias: [], perfil: null, garPrestamo: '', garEditar: null, vencDias: 0, indic: null, cot: null, solicitudes: [], solicitud: null, solActual: '', indPeriodo: 'mes', ultimoToque: Date.now(), trasPin: null };
+              cliente: null, clienteNuevo: null, condiciones: null, garantias: [], perfil: null, garPrestamo: '', garEditar: null, vencDias: 0, indic: null, cot: null, solicitudes: [], solicitud: null, solActual: '', indPeriodo: 'mes', ultimoToque: Date.now(), trasPin: null,
+              carteras: [], libro: null, carterasDeMemoria: false, directorioRefrescado: false };
 
     // ---------- Utilidades ----------
     function $(id) { return document.getElementById(id); }
@@ -693,6 +707,13 @@
       }).then(function (r) { return r.json(); })
         .then(function (j) {
           if (!j.ok) {
+            if (j.motivo === 'no_autorizado' && S.carterasDeMemoria && !S.directorioRefrescado) {
+              // La lista guardada quedó vieja (por ejemplo, te pasaron a otro libro): se pide otra vez.
+              S.directorioRefrescado = true;
+              borrarDato(CLAVE_CARTERAS); borrarDato(CLAVE_SELECCION);
+              pedirDirectorio();
+              throw { manejado: true };
+            }
             var t = j.motivo === 'no_autorizado' ? 'Tu usuario no está autorizado. Tu ID de Telegram es ' + j.id + '; pásaselo al administrador.'
               : 'El servidor rechazó la llamada (' + j.motivo + '). Cierra y abre la app.';
             fuera(t);
@@ -745,7 +766,11 @@
     function guardarRefresco(res, n) { guardarInicio(res.slice(n)); }
 
     // ---------- PIN ----------
-    function clavePin() { return 'cricash_pin_' + (usuarioTg.id || ''); }
+    // PR01 conserva la marca de siempre; los demás libros tienen la suya (cada libro tiene su PIN).
+    function clavePin() {
+      var cod = S.libro ? S.libro.codigo : 'PR01';
+      return 'cricash_pin_' + (cod === 'PR01' ? '' : cod + '_') + (usuarioTg.id || '');
+    }
     function modoPin(crear, texto) {
       S.creandoPin = crear;
       $('pin-titulo').textContent = crear ? 'Crea tu PIN' : 'Escribe tu PIN';
@@ -755,7 +780,7 @@
       $('pin1').value = ''; $('pin2').value = '';
     }
     function bloquear(texto) {
-      if (actual && actual !== 'pin' && actual !== 'fuera') actualAntesDeBloqueo = actual;
+      if (actual && actual !== 'pin' && actual !== 'fuera' && actual !== 'carteras') actualAntesDeBloqueo = actual;
       S.sesion = '';
       var tiene = localStorage.getItem(clavePin()) === '1';
       modoPin(!tiene, texto);
@@ -807,6 +832,9 @@
     // ---------- Inicio ----------
     function pintarInicio() {
       $('ini-hola').textContent = S.nombre ? 'Hola, ' + S.nombre : 'CriCash';
+      $('ini-cartera-nom').hidden = !S.libro;
+      if (S.libro) $('ini-cartera-nom').textContent = 'Cartera: ' + (S.libro.nombre || S.libro.codigo) + ' (' + S.libro.codigo + ')';
+      $('ini-carteras').hidden = S.carteras.length < 2;
       var c = S.cartera, cb = S.cobros;
       $('ini-cartera').textContent = c ? rd(c.carteraTotal) : '—';
       $('ini-activos').textContent = c ? String(c.activos) : '—';
@@ -2201,12 +2229,98 @@
         function (d) { return 'El ' + d.prestamo + ' quedó incobrable (' + d.cierre + '). Por cobrar: ' + rd(d.situacion.saldo) + '.'; }, 'ci-msg');
     };
 
+    // ---------- Varios prestamistas: directorio y carteras ----------
+    // La lista se guarda en el celular (localStorage) y en el almacenamiento de Telegram del usuario,
+    // para que la próxima vez la app vaya directo a su libro sin preguntar al directorio.
+    function nubeTg() { return tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9') ? tg.CloudStorage : null; }
+    function guardarDato(k, v) { try { localStorage.setItem(k, v); } catch (e) {} var n = nubeTg(); if (n) try { n.setItem(k, v); } catch (e) {} }
+    function borrarDato(k) { try { localStorage.removeItem(k); } catch (e) {} var n = nubeTg(); if (n) try { n.removeItem(k); } catch (e) {} }
+    function leerDato(k, cb) {
+      var v = null;
+      try { v = localStorage.getItem(k); } catch (e) {}
+      if (v) return cb(v);
+      var n = nubeTg();
+      if (!n) return cb(null);
+      var listo = false, fin = function (x) { if (!listo) { listo = true; cb(x || null); } };
+      setTimeout(function () { fin(null); }, 1500); // si Telegram no responde, se sigue sin la lista
+      try { n.getItem(k, function (err, val) { fin(err ? null : val); }); } catch (e) { fin(null); }
+    }
+    function carterasValidas(lista) {
+      return (Array.isArray(lista) ? lista : []).filter(function (c) {
+        return c && /^PR[0-9]{2,3}$/.test(String(c.codigo)) && /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(String(c.url));
+      });
+    }
+    function iniciarCarteras() {
+      if (!DIRECTORIO_URL) { bloquear(); return; } // un solo libro, como antes
+      leerDato(CLAVE_CARTERAS, function (v) {
+        var lista = [];
+        try { lista = carterasValidas(JSON.parse(v || '[]')); } catch (e) { lista = []; }
+        if (lista.length) usarCarteras(lista, true); else pedirDirectorio();
+      });
+    }
+    function pedirDirectorio() {
+      $('cargando').hidden = false;
+      $('fuera-reintentar').hidden = true;
+      fetch(DIRECTORIO_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ initData: initData }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          $('cargando').hidden = true;
+          if (!j.ok) {
+            fuera(j.motivo === 'no_autorizado' ? 'Tu usuario no está autorizado. Tu ID de Telegram es ' + j.id + '; pásaselo al administrador.'
+              : 'El directorio rechazó la llamada (' + j.motivo + '). Cierra y abre la app.');
+            return;
+          }
+          var lista = carterasValidas(j.carteras);
+          if (!lista.length) { fuera('No tienes ninguna cartera activa. Pásale tu ID de Telegram (' + j.id + ') al administrador.'); return; }
+          guardarDato(CLAVE_CARTERAS, JSON.stringify(lista));
+          usarCarteras(lista, false);
+        })
+        .catch(function () {
+          $('cargando').hidden = true;
+          fuera('No hubo conexión con el servidor. Revisa el internet e intenta de nuevo.');
+          $('fuera-reintentar').hidden = false;
+        });
+    }
+    function usarCarteras(lista, deMemoria) {
+      S.carteras = lista;
+      S.carterasDeMemoria = deMemoria;
+      if (lista.length === 1) return elegirCartera(lista[0]);
+      leerDato(CLAVE_SELECCION, function (cod) {
+        var sel = lista.filter(function (c) { return c.codigo === cod; })[0];
+        if (sel) elegirCartera(sel); else mostrarCarteras();
+      });
+    }
+    function mostrarCarteras() {
+      $('car-lista').innerHTML = S.carteras.map(function (c, i) {
+        return '<button class="sec" data-i="' + i + '">' + esc(c.nombre || c.codigo) + ' · ' + esc(c.codigo) + (c.rol === 'admin' ? ' · administrador' : '') + '</button>';
+      }).join('');
+      S.pila = [];
+      mostrar('carteras', true);
+      if (tg && tg.BackButton) tg.BackButton.hide();
+    }
+    $('car-lista').onclick = function (e) {
+      var b = e.target.closest ? e.target.closest('button') : e.target;
+      if (!b || b.getAttribute('data-i') === null) return;
+      elegirCartera(S.carteras[Number(b.getAttribute('data-i'))]);
+    };
+    function elegirCartera(c) {
+      S.libro = c;
+      API_URL = c.url;
+      S.sesion = '';
+      S.cartera = null; S.cobros = null; S.clientes = []; S.indic = null; S.config = null; S.esAdmin = false;
+      guardarDato(CLAVE_SELECCION, c.codigo);
+      actualAntesDeBloqueo = '';
+      bloquear();
+    }
+    $('ini-carteras').onclick = function () { if (!S.ocupado) mostrarCarteras(); };
+    $('fuera-reintentar').onclick = function () { pedirDirectorio(); };
+
     // ---------- Arranque ----------
     if (!initData) { fuera('Abre esta app desde el bot de Telegram.'); return; }
     tg.ready();
     if (tg.expand) tg.expand();
     if (tg.BackButton) tg.BackButton.onClick(volver);
-    bloquear();
+    iniciarCarteras();
   })();
   </script>
 </body>
